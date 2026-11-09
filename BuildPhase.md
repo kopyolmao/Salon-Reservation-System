@@ -13,7 +13,7 @@ Read this first when resuming work. The blueprint is `README.md`.
 
 ## Current status
 
-Phases 1 and 2 are done and pushed.
+Phases 1-3 are done and pushed.
 
 ### Phase 1 - database (done)
 
@@ -51,6 +51,19 @@ Seeder: `app/Database/Seeds/InitialSystemSeeder.php`.
 
 Session keys: `user_id`, `user_name`, `role`.
 
+### Phase 3 - availability and booking (done)
+
+- Models: `ServiceModel`, `StylistSkillModel`, `StylistScheduleModel`, `AppointmentModel`, `TransactionModel`
+- `app/Services/BookingService.php`:
+  - `getAvailableSlots()` filters active service, stylist skill, weekday schedule, approved leave, active appointments
+  - zero-buffer slots, overlap rule `start < existing.end AND end > existing.start`
+  - `book()` locks the stylist schedule row and appointment rows with `FOR UPDATE`, rechecks, then inserts `pending_payment` appointment + `unpaid` transaction hold (20% deposit)
+- `app/Controllers/Customer/BookingController.php` - service list, slot view, create, confirmation
+- Views: `app/Views/booking/index.php`, `show.php`, `confirmation.php`
+- Routes: `GET /book`, `GET /book/{id}`, `POST /book`, `GET /book/confirmation/{id}` with `auth` + `role:customer`
+- Tests: `tests/database/BookingServiceTest.php` (written, not run)
+- Past dates and past times on today are rejected.
+
 ## Setup / verify
 
 ```bash
@@ -62,25 +75,22 @@ php spark serve
 
 Verify login: `admin@salon.test` / `ChangeMe123!` -> `/dashboard`.
 
-## Next - Phase 3: availability and booking
+## Next - Phase 4: PayMongo payments
 
-Build against the rules in `README.md`:
+1. Add `App\Config\PayMongo.php` and `App\Services\PayMongoService`.
+2. Create payment intent for the deposit inside the booking flow; store the intent ID.
+3. Webhook `POST /api/webhooks/paymongo`: verify HMAC-SHA256 signature from the raw body, idempotent handling.
+4. On `payment.paid`: record payment ID, mark transaction `deposit_paid`, confirm appointment.
+5. On `payment.failed`: cancel/release the hold.
+6. Add `php spark bookings:expire-pending` command; release holds older than 15 minutes.
+7. Refund flow for cancellations before the appointment date.
 
-1. Models: `ServiceModel`, `StylistSkillModel`, `StylistScheduleModel`, `AppointmentModel`, `TransactionModel`.
-2. `App\Services\BookingService`:
-   - candidate stylists from `stylist_skills`
-   - filter by weekday schedule, approved time off, existing appointments
-   - slot length = `services.duration_minutes`, zero buffer
-   - overlap rule: `candidate.start < existing.end AND candidate.end > existing.start`
-   - recheck inside a transaction with `SELECT ... FOR UPDATE`
-3. Customer booking controller + views (service list, stylist/date picker, confirm).
-4. Tests for slot generation, overlap, and double-booking race.
+CSRF is global; add the webhook path to the CSRF `except` list.
 
-Do not build payment or email yet. Phase 4 is PayMongo, phase 5 Gmail.
+Do not build Gmail yet. Phase 5 is notifications.
 
 ## Remaining phases (from README)
 
-4. PayMongo intents, verified webhooks, 15-minute expiry command, refund lifecycle.
 5. Gmail API notifications.
 6. Staff/manager/receptionist workflows and reports.
 7. Integration tests: booking races, time-off coverage, webhook replay, cancellation/refund boundaries.
@@ -94,4 +104,5 @@ Do not build payment or email yet. Phase 4 is PayMongo, phase 5 Gmail.
 - CSRF is global. Any future API/webhook route must be added to `$globals['before']['csrf']['except']`.
 - `LICENSE` is GPL-3.0 (came from the remote repo); `composer.json` was updated to `GPL-3.0-only`.
 - `welcome_message.php` was deleted; `/` now shows the README.
-- No automated tests yet.
+- No automated tests have run. PHPUnit is unavailable without `vendor/`; `BookingServiceTest` is unexecuted and the test DB (`database.tests.*`) is not configured.
+- DB has no services or stylists, so `/book` shows an empty catalog until seed data exists.

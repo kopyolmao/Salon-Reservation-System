@@ -13,6 +13,9 @@
         <div class="navbar-nav ms-auto align-items-center">
             <?php if (session('user_id')): ?>
                 <span class="navbar-text me-3"><?= esc(session('user_name')) ?> (<?= esc(session('role')) ?>)</span>
+                <?php if (session('role') === 'customer'): ?>
+                    <a class="nav-link" href="/book">Book</a>
+                <?php endif ?>
                 <a class="nav-link" href="/dashboard">Dashboard</a>
                 <a class="nav-link" href="/logout">Logout</a>
             <?php else: ?>
