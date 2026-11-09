@@ -42,6 +42,12 @@
 # seed.adminEmail = admin@salon.test
 # seed.adminPassword = ChangeMe123!
 
+#--------------------------------------------------------------------
+# PAYMONGO
+#--------------------------------------------------------------------
+
+# paymongo.secretKey = sk_test_...
+
 # If you use MySQLi as tests, first update the values of Config\Database::$tests.
 # database.tests.hostname = localhost
 # database.tests.database = ci4_test
