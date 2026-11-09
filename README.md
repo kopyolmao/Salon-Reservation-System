@@ -190,9 +190,9 @@ composer install
 cp env .env
 ```
 
-Configure database credentials and provider secrets in `.env` (do not commit real credentials):
+Configure database credentials and provider secrets in `.env`:
 
-> `.env` is intentionally listed in `.gitignore`. It holds real secrets and must never be committed. `env` is the tracked template; keep only placeholders there. Do not remove `.env` from `.gitignore`.
+> `.env` is committed intentionally for this school project, so it must contain test credentials only. Never add live PayMongo keys or real user data. Once a secret is pushed, removing it later does not erase git history.
 
 ```dotenv
 database.default.hostname = localhost
