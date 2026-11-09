@@ -19,8 +19,19 @@ class LoginController extends BaseController
     public function login()
     {
         if (! $this->validate([
-            'email' => 'required|valid_email',
-            'password' => 'required',
+            'email' => [
+                'label' => 'Email address',
+                'rules' => 'required|valid_email',
+                'errors' => [
+                    'required' => 'Enter your email address.',
+                    'valid_email' => 'Enter a valid email address.',
+                ],
+            ],
+            'password' => [
+                'label' => 'Password',
+                'rules' => 'required',
+                'errors' => ['required' => 'Enter your password.'],
+            ],
         ])) {
             return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
         }

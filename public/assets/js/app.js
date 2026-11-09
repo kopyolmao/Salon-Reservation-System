@@ -14,4 +14,49 @@
     if (filter) {
         filter.addEventListener('change', function () { filter.form.submit(); });
     }
+
+    var passwordToggles = document.querySelectorAll('.auth-password-toggle');
+    Array.prototype.forEach.call(passwordToggles, function (button) {
+        var field = button.parentNode.querySelector('input');
+        if (!field) {
+            return;
+        }
+
+        button.addEventListener('click', function () {
+            var reveal = field.type === 'password';
+            field.type = reveal ? 'text' : 'password';
+
+            button.setAttribute('aria-pressed', reveal ? 'true' : 'false');
+            button.setAttribute('aria-label', (reveal ? 'Hide ' : 'Show ') + (field.id === 'password_confirm' ? 'password confirmation' : 'password'));
+
+            field.focus({ preventScroll: true });
+        });
+    });
+
+    var authForms = document.querySelectorAll('form[data-auth-form]');
+    Array.prototype.forEach.call(authForms, function (form) {
+        form.addEventListener('submit', function (event) {
+            if (form.dataset.submitting === '1') {
+                event.preventDefault();
+                return;
+            }
+
+            if (!form.checkValidity()) {
+                return;
+            }
+
+            form.dataset.submitting = '1';
+            form.classList.add('is-submitting');
+
+            var button = form.querySelector('.auth-submit');
+            if (button) {
+                button.setAttribute('aria-busy', 'true');
+
+                var label = button.querySelector('.auth-submit-label');
+                if (label && button.dataset.loadingLabel) {
+                    label.textContent = button.dataset.loadingLabel;
+                }
+            }
+        });
+    });
 })();
