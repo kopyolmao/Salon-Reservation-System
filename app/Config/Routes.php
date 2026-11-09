@@ -4,6 +4,7 @@ use CodeIgniter\Router\RouteCollection;
 
 /** @var RouteCollection $routes */
 $routes->get('/', 'Home::index');
+$routes->get('readme', 'Home::readme');
 
 $routes->get('login', 'Auth\LoginController::showLogin');
 $routes->post('login', 'Auth\LoginController::login');
@@ -12,6 +13,13 @@ $routes->get('register', 'Auth\RegisterController::showRegister');
 $routes->post('register', 'Auth\RegisterController::register');
 
 $routes->get('dashboard', 'Dashboard::index', ['filter' => 'auth']);
+
+$routes->get('appointments', 'Appointments::index', ['filter' => 'auth']);
+$routes->post('appointments/(:num)/status', 'Appointments::updateStatus/$1', ['filter' => ['auth', 'role:superadmin,manager,receptionist,stylist']]);
+
+$routes->get('services', 'ServiceCatalog::index', ['filter' => ['auth', 'role:superadmin,manager,receptionist,stylist']]);
+$routes->get('clients', 'Clients::index', ['filter' => ['auth', 'role:superadmin,manager,receptionist']]);
+$routes->get('staff', 'Staff::index', ['filter' => ['auth', 'role:superadmin,manager,receptionist']]);
 
 $routes->get('book', 'Customer\BookingController::index', ['filter' => ['auth', 'role:customer']]);
 $routes->get('book/confirmation/(:num)', 'Customer\BookingController::confirmation/$1', ['filter' => ['auth', 'role:customer']]);

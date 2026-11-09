@@ -1,27 +1,29 @@
 <?= $this->extend('layouts/main') ?>
 
 <?= $this->section('content') ?>
-<h1 class="h3">Book an appointment</h1>
-<p class="text-muted">Choose a service to see available dates and stylists.</p>
+<div class="page-heading">
+    <div>
+        <span class="eyebrow">BOOKING</span>
+        <h1>Book an appointment</h1>
+        <p>Choose a service to see available dates and stylists.</p>
+    </div>
+</div>
 
 <?php if ($services === []): ?>
-    <div class="alert alert-info">No services are available for booking right now.</div>
+    <div class="panel"><div class="empty-state">No services are available for booking right now.</div></div>
 <?php else: ?>
-    <div class="row g-3">
+    <div class="services-grid">
         <?php foreach ($services as $service): ?>
-            <div class="col-md-6">
-                <div class="card h-100">
-                    <div class="card-body">
-                        <h2 class="h5"><?= esc($service['name']) ?></h2>
-                        <?php if ($service['description']): ?>
-                            <p class="text-muted mb-2"><?= esc($service['description']) ?></p>
-                        <?php endif ?>
-                        <p class="mb-3">
-                            <span class="badge bg-secondary"><?= esc($service['duration_minutes']) ?> minutes</span>
-                            <span class="badge bg-dark">PHP <?= esc(number_format((float) $service['price'], 2)) ?></span>
-                        </p>
-                        <a class="btn btn-dark" href="/book/<?= esc($service['id'], 'url') ?>">Choose a date</a>
+            <div class="service-card">
+                <div class="service-card-icon">✦</div>
+                <h3><?= esc($service['name']) ?></h3>
+                <p><?= esc($service['description'] ?: 'Salon service.') ?></p>
+                <div class="service-card-bottom">
+                    <div>
+                        <strong>₱<?= esc(number_format((float) $service['price'], 2)) ?></strong>
+                        <span style="display:block"><?= esc($service['duration_minutes']) ?> min</span>
                     </div>
+                    <a class="primary-btn" href="/book/<?= esc($service['id'], 'url') ?>">Choose date</a>
                 </div>
             </div>
         <?php endforeach ?>

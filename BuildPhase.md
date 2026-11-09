@@ -13,7 +13,7 @@ Read this first when resuming work. The blueprint is `README.md`.
 
 ## Current status
 
-Phases 1-3 are done and pushed.
+Phases 1-3 are done and pushed. The LUMÉ UI redesign is done and uncommitted (see below).
 
 ### Phase 1 - database (done)
 
@@ -47,7 +47,7 @@ Seeder: `app/Database/Seeds/InitialSystemSeeder.php`.
 - `app/Config/Routes.php` - login, register, logout, dashboard
 - `app/Config/Filters.php` - `auth` / `role` aliases, CSRF enabled globally
 - `app/Controllers/BaseController.php` - loads `form` and `url` helpers
-- UI: Bootstrap 5.3 via CDN. No build step.
+- UI: Bootstrap 5.3 via CDN. No build step. (Replaced by the custom stylesheet in the UI redesign below.)
 
 Session keys: `user_id`, `user_name`, `role`.
 
@@ -63,6 +63,26 @@ Session keys: `user_id`, `user_name`, `role`.
 - Routes: `GET /book`, `GET /book/{id}`, `POST /book`, `GET /book/confirmation/{id}` with `auth` + `role:customer`
 - Tests: `tests/database/BookingServiceTest.php` (written, not run)
 - Past dates and past times on today are rejected.
+
+## UI redesign (LUMÉ reference, done)
+
+Reference: `C:\Users\Xeno\Downloads\Sky\Salon` (fake demo). Only the visual language was reused; every number, list and status now comes from the database. Fluid-cursor JS/CSS and the fake "No Show"/grace-period states were dropped.
+
+- `public/assets/css/app.css` - reference stylesheet plus app additions (auth cards, slot grid, detail grid, pagination, alerts)
+- `public/assets/js/app.js` - toast auto-hide, mobile sidebar toggle, status-filter auto-submit
+- `app/Views/layouts/main.php` - sidebar/topbar, role-aware nav, guest layout
+- `app/Views/dashboard.php` - real today counts, deposits, today's schedule, top services
+- `app/Views/appointments/index.php` - filterable table, status transition actions
+- `app/Controllers/Appointments.php` - list + `updateStatus` (validated transitions, role-scoped)
+- `app/Controllers/ServiceCatalog.php`, `Clients.php`, `Staff.php` + views - real catalog/client/team lists
+- `app/Views/booking/*`, `auth/*`, `home.php` - restyled on real data
+- `app/Config/App.php` - timezone `Asia/Manila`
+- Seeder adds demo data: 2 stylists (`maria@`, `ana@salon.test`), 1 customer (`customer@salon.test`), 5 services, schedules, skills, 2 appointments (`BKDEMO0001` confirmed, `BKDEMO0002` pending)
+- New routes: `/appointments`, `/appointments/{id}/status` (POST), `/services`, `/clients`, `/staff`, `/readme`
+
+Allowed status transitions: `pending_payment -> cancelled`, `confirmed -> in_progress | cancelled`, `in_progress -> completed`. Stylists may only move their own appointments and cannot cancel. Nothing marks a booking paid yet - PayMongo is still Phase 4.
+
+Appointment list is capped at 50 rows with no pager (query-builder `paginate()` does not exist in CI4 4.7; use the model pager if a pager is needed later).
 
 ## Setup / verify
 
@@ -105,4 +125,4 @@ Do not build Gmail yet. Phase 5 is notifications.
 - `LICENSE` is GPL-3.0 (came from the remote repo); `composer.json` was updated to `GPL-3.0-only`.
 - `welcome_message.php` was deleted; `/` now shows the README.
 - No automated tests have run. PHPUnit is unavailable without `vendor/`; `BookingServiceTest` is unexecuted and the test DB (`database.tests.*`) is not configured.
-- DB has no services or stylists, so `/book` shows an empty catalog until seed data exists.
+- Demo seed data exists only after `php spark db:seed InitialSystemSeeder`; a fresh database shows empty service/staff lists.
