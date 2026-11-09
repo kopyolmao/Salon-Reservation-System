@@ -335,12 +335,8 @@ nav {
 /* ================= PAGES ================= */
 
 .page {
-  display: none;
-  padding: 42px;
-}
-
-.page.active-page {
   display: block;
+  padding: 42px;
 }
 
 .page-heading {
