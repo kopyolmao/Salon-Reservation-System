@@ -192,6 +192,8 @@ cp env .env
 
 Configure database credentials and provider secrets in `.env` (do not commit real credentials):
 
+> `.env` is intentionally listed in `.gitignore`. It holds real secrets and must never be committed. `env` is the tracked template; keep only placeholders there. Do not remove `.env` from `.gitignore`.
+
 ```dotenv
 database.default.hostname = localhost
 database.default.database = salon_db
