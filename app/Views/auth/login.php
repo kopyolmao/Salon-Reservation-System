@@ -18,7 +18,7 @@
             </div>
             <button class="primary-btn" type="submit">Sign in</button>
         </form>
-        <p class="auth-link">No account? <a href="/register">Register as a customer</a>.</p>
+        <p class="auth-link">No account? <a href="/register">Register</a>.</p>
     </div>
 </div>
 <?= $this->endSection() ?>

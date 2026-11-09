@@ -10,13 +10,13 @@
     <a class="secondary-btn" href="/book">&larr; All services</a>
 </div>
 
-<div class="panel" style="margin-bottom:18px;">
+<div class="panel form-panel">
     <form method="get" action="/book/<?= esc($service['id'], 'url') ?>" class="form-inline">
-        <div class="form-group" style="margin:0;min-width:220px;">
+        <div class="form-group">
             <label for="date">Appointment date</label>
             <input type="date" id="date" name="date" value="<?= esc($date) ?>" min="<?= esc(date('Y-m-d')) ?>" required>
         </div>
-        <button class="primary-btn" type="submit" style="margin-top:18px;">Show slots</button>
+        <button class="primary-btn" type="submit">Show slots</button>
     </form>
 </div>
 
