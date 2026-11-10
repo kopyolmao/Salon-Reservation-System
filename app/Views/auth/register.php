@@ -10,7 +10,7 @@
 
 <?= $this->include('auth/flash') ?>
 
-<form class="auth-form auth-form-register" method="post" action="/register" data-auth-form>
+<form class="auth-form auth-form-register" method="post" action="<?= site_url('register') ?>" data-auth-form>
     <?= csrf_field() ?>
 
     <div class="auth-field-row">
@@ -160,5 +160,5 @@
     </button>
 </form>
 
-<p class="auth-alt">Already a client? <a href="/login">Sign in</a></p>
+<p class="auth-alt">Already a client? <a href="<?= site_url('login') ?>">Sign in</a></p>
 <?= $this->endSection() ?>

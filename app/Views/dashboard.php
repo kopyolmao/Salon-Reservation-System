@@ -29,7 +29,7 @@ $statusLabel = [
         <h1><?= esc($greeting) ?>, <?= esc(session('user_name')) ?>.</h1>
         <p><?= $isCustomer ? 'Your appointments and payments at a glance.' : "Here's what's happening at LUMÉ today." ?></p>
     </div>
-    <a class="primary-btn" href="<?= $isCustomer ? '/book' : '/appointments' ?>">
+    <a class="primary-btn" href="<?= site_url($isCustomer ? 'book' : 'appointments') ?>">
         <?= $isCustomer ? '+ New Booking' : 'View Appointments' ?>
     </a>
 </div>
@@ -59,7 +59,7 @@ $statusLabel = [
             <span class="eyebrow">LUMÉ BEAUTY STUDIO</span>
             <h2>Every detail,<br><em>in place.</em></h2>
             <p>Reservations, clients, staff and deposits in one workspace built on real salon data.</p>
-            <a class="light-btn" href="<?= $isCustomer ? '/book' : '/appointments' ?>">
+            <a class="light-btn" href="<?= site_url($isCustomer ? 'book' : 'appointments') ?>">
                 <?= $isCustomer ? 'Book an appointment' : 'Open appointments' ?> →
             </a>
         </div>
@@ -100,7 +100,7 @@ $statusLabel = [
     <div class="panel">
         <div class="panel-header">
             <div><span class="eyebrow">TODAY</span><h3>Today's Schedule</h3></div>
-            <a class="text-btn" href="/appointments">View all →</a>
+            <a class="text-btn" href="<?= site_url('appointments') ?>">View all →</a>
         </div>
 
         <?php if (empty($schedule)): ?>

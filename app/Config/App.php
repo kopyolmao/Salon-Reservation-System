@@ -19,6 +19,23 @@ class App extends BaseConfig
     public string $baseURL = 'http://localhost:8080/';
 
     /**
+     * Derive baseURL from the current request so the app works at the domain
+     * root (php spark serve) and in a XAMPP subdirectory alike.
+     * shortcut: trusts HTTP_HOST; behind a proxy set app.baseURL in .env.
+     */
+    public function __construct()
+    {
+        parent::__construct();
+
+        if (! empty($_SERVER['HTTP_HOST'])) {
+            $scheme = (! empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+            $dir    = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/');
+
+            $this->baseURL = $scheme . '://' . $_SERVER['HTTP_HOST'] . $dir . '/';
+        }
+    }
+
+    /**
      * Allowed Hostnames in the Site URL other than the hostname in the baseURL.
      * If you want to accept multiple Hostnames, set this.
      *

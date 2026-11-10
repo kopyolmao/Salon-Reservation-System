@@ -14,13 +14,13 @@ $pageTitle = $isLogin ? 'Log in' : 'Create account';
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/assets/css/app.css">
+    <link rel="stylesheet" href="<?= base_url('assets/css/app.css') ?>">
 </head>
 <body class="auth-body <?= $isLogin ? 'auth-login' : 'auth-register' ?>">
 <div class="auth-site">
 
     <header class="auth-header">
-        <a class="auth-logo" href="/" aria-label="LUMÉ Beauty Studio home">
+        <a class="auth-logo" href="<?= site_url('/') ?>" aria-label="LUMÉ Beauty Studio home">
             <span class="auth-logo-mark" aria-hidden="true">L</span>
             <span class="auth-logo-words">
                 <strong>LUMÉ</strong>
@@ -29,8 +29,8 @@ $pageTitle = $isLogin ? 'Log in' : 'Create account';
         </a>
 
         <nav class="auth-nav" aria-label="Account">
-            <a class="auth-nav-link<?= $isLogin ? ' is-active' : '' ?>" href="/login"<?= $isLogin ? ' aria-current="page"' : '' ?>>Log in</a>
-            <a class="auth-nav-link<?= $isLogin ? '' : ' is-active' ?>" href="/register"<?= $isLogin ? '' : ' aria-current="page"' ?>>Register</a>
+            <a class="auth-nav-link<?= $isLogin ? ' is-active' : '' ?>" href="<?= site_url('login') ?>"<?= $isLogin ? ' aria-current="page"' : '' ?>>Log in</a>
+            <a class="auth-nav-link<?= $isLogin ? '' : ' is-active' ?>" href="<?= site_url('register') ?>"<?= $isLogin ? '' : ' aria-current="page"' ?>>Register</a>
         </nav>
     </header>
 
@@ -40,7 +40,7 @@ $pageTitle = $isLogin ? 'Log in' : 'Create account';
                 <p class="auth-eyebrow">Cebu · By appointment</p>
 
                 <figure class="auth-portrait">
-                    <img src="/assets/img/lume-still-life.jpg" alt="" width="1400" height="2100" decoding="async">
+                    <img src="<?= base_url('assets/img/lume-still-life.jpg') ?>" alt="" width="1400" height="2100" decoding="async">
                 </figure>
 
                 <div class="auth-statement">
@@ -64,6 +64,6 @@ $pageTitle = $isLogin ? 'Log in' : 'Create account';
     </footer>
 
 </div>
-<script src="/assets/js/app.js"></script>
+<script src="<?= base_url('assets/js/app.js') ?>"></script>
 </body>
 </html>

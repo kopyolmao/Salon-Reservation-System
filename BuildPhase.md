@@ -120,7 +120,7 @@ Do not build Gmail yet. Phase 5 is notifications.
 - `composer install` failed: packagist connection timeout. No `vendor/` and no `composer.lock`. App still boots and `php spark` works. Run composer when network is available, then commit `composer.lock`.
 - Local MariaDB is 10.4.32; README targets 10.5+.
 - Default admin password is a placeholder. Change before any deployment.
-- `app.baseURL` defaults to `http://localhost:8080/`; redirects include `index.php`. Adjust `.env` for the real host.
+- `app.baseURL` is auto-detected from the request in `Config\App::__construct()` (works at `php spark serve` root and in a XAMPP subdirectory). Set `app.baseURL` in `.env` behind a proxy.
 - CSRF is global. Any future API/webhook route must be added to `$globals['before']['csrf']['except']`.
 - `LICENSE` is GPL-3.0 (came from the remote repo); `composer.json` was updated to `GPL-3.0-only`.
 - `welcome_message.php` was deleted; `/` now shows the README.

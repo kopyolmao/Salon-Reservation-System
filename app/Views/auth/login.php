@@ -10,7 +10,7 @@
 
 <?= $this->include('auth/flash') ?>
 
-<form class="auth-form" method="post" action="/login" data-auth-form>
+<form class="auth-form" method="post" action="<?= site_url('login') ?>" data-auth-form>
     <?= csrf_field() ?>
 
     <div class="auth-field">
@@ -69,5 +69,5 @@
     </button>
 </form>
 
-<p class="auth-alt">New to LUMÉ? <a href="/register">Create an account</a></p>
+<p class="auth-alt">New to LUMÉ? <a href="<?= site_url('register') ?>">Create an account</a></p>
 <?= $this->endSection() ?>

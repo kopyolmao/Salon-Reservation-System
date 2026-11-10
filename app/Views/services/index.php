@@ -7,9 +7,6 @@
         <h1>Services</h1>
         <p>The salon's active service catalog.</p>
     </div>
-    <?php if (session('role') === 'customer'): ?>
-        <a class="primary-btn" href="/book">+ New Booking</a>
-    <?php endif ?>
 </div>
 
 <?php if ($services === []): ?>
@@ -19,7 +16,7 @@
         <?php foreach ($services as $service): ?>
             <div class="service-card" tabindex="0" role="button" aria-label="View <?= esc($service['name']) ?> service details">
                 <div class="service-card-image">
-                    <?= $service['image_url'] ? "<img src=\"" . esc($service['image_url']) . "\" alt=\"" . esc($service['name']) . "\" class=\"service-image\" \>" : '' ?>
+                    <span class="service-monogram"><?= esc(strtoupper(substr($service['name'], 0, 1))) ?></span>
                 </div>
                 <div class="service-card-info">
                     <h3><?= esc($service['name']) ?></h3>
@@ -30,7 +27,6 @@
                         <strong>₱<?= esc(number_format((float) $service['price'], 2)) ?></strong>
                         <span><?= esc($service['duration_minutes']) ?> min</span>
                     </div>
-                    <a class="primary-btn" href="/book/<?= esc($service['id'], 'url') ?>">Choose date</a>
                 </div>
             </div>
         <?php endforeach ?>
@@ -63,6 +59,16 @@
   aspect-ratio: 16/12;
   background: var(--gold-light);
   overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.service-monogram {
+  font-family: "Playfair Display", serif;
+  font-size: 64px;
+  color: var(--brown);
+  opacity: .55;
 }
 
 .service-card-image img {

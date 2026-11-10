@@ -40,7 +40,7 @@
         <p style="color: #a95d59; font-size: 10px; margin-bottom: 16px;">Payment not yet recorded. The reservation stays <strong>pending payment</strong>.</p>
     <?php endif ?>
 
-    <a class="primary-btn full-btn" href="/appointments" style="width: 100%;">View my bookings</a>
+    <a class="primary-btn full-btn" href="<?= site_url('appointments') ?>" style="width: 100%;">View my bookings</a>
 </div>
 
 <?= $this->endSection() ?>

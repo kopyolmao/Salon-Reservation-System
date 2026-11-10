@@ -7,11 +7,11 @@
         <h1><?= esc($service['name']) ?></h1>
         <p><?= esc($service['duration_minutes']) ?> minutes · ₱<?= esc(number_format((float) $service['price'], 2)) ?> · 20% deposit</p>
     </div>
-    <a class="secondary-btn" href="/book">&larr; All services</a>
+    <a class="secondary-btn" href="<?= site_url('book') ?>">&larr; All services</a>
 </div>
 
 <div class="panel form-panel">
-    <form method="get" action="/book/<?= esc($service['id'], 'url') ?>" class="form-inline">
+    <form method="get" action="<?= site_url('book/' . $service['id']) ?>" class="form-inline">
         <div class="form-group">
             <label for="date">Appointment date</label>
             <input type="date" id="date" name="date" value="<?= esc($date) ?>" min="<?= esc(date('Y-m-d')) ?>" required>
@@ -23,7 +23,7 @@
 <?php if ($slots === []): ?>
     <div class="panel"><div class="empty-state">No slots are available on this date. Try another date.</div></div>
 <?php else: ?>
-    <form method="post" action="/book">
+    <form method="post" action="<?= site_url('book') ?>">
         <?= csrf_field() ?>
         <input type="hidden" name="service_id" value="<?= esc($service['id']) ?>">
         <input type="hidden" name="appointment_date" value="<?= esc($date) ?>">

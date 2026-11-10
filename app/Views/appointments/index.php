@@ -39,10 +39,7 @@ $paymentLabel = [
         <p><?= $role === 'customer' ? 'Your reservations and payment status.' : 'Manage reservations, payments and attendance.' ?></p>
     </div>
     <?php if ($role === 'customer'): ?>
-        <a class="primary-btn" href="/my-appointments">My Bookings</a>
-        <?php if ($isStaff || $isStylist): ?>
-            <a class="primary-btn" href="/appointments">Manage Appointments</a>
-        <?php endif ?>
+        <a class="primary-btn" href="<?= site_url('book') ?>">+ New Booking</a>
     <?php endif ?>
 </div>
 
@@ -56,7 +53,7 @@ $paymentLabel = [
 
 <div class="table-panel">
     <div class="table-toolbar">
-        <form method="get" action="/appointments">
+        <form method="get" action="<?= site_url('appointments') ?>">
             <div class="table-search">
                 <span>⌕</span>
                 <input type="text" name="q" placeholder="Search client or service..." value="<?= esc($q) ?>">
@@ -120,21 +117,21 @@ $paymentLabel = [
                         <td>
                             <div class="action-buttons">
                                 <?php if (($isStaff || $isStylist) && $appointment['status'] === 'confirmed'): ?>
-                                    <form class="action-form" method="post" action="/appointments/<?= esc($appointment['id']) ?>/status">
+                                    <form class="action-form" method="post" action="<?= site_url('appointments/' . $appointment['id'] . '/status') ?>">
                                         <?= csrf_field() ?>
                                         <input type="hidden" name="status" value="in_progress">
                                         <button class="action-btn check" type="submit">Check in</button>
                                     </form>
                                 <?php endif ?>
                                 <?php if (($isStaff || $isStylist) && $appointment['status'] === 'in_progress'): ?>
-                                    <form class="action-form" method="post" action="/appointments/<?= esc($appointment['id']) ?>/status">
+                                    <form class="action-form" method="post" action="<?= site_url('appointments/' . $appointment['id'] . '/status') ?>">
                                         <?= csrf_field() ?>
                                         <input type="hidden" name="status" value="completed">
                                         <button class="action-btn complete" type="submit">Complete</button>
                                     </form>
                                 <?php endif ?>
                                 <?php if ($isStaff && in_array($appointment['status'], ['pending_payment', 'confirmed'], true)): ?>
-                                    <form class="action-form" method="post" action="/appointments/<?= esc($appointment['id']) ?>/status">
+                                    <form class="action-form" method="post" action="<?= site_url('appointments/' . $appointment['id'] . '/status') ?>">
                                         <?= csrf_field() ?>
                                         <input type="hidden" name="status" value="cancelled">
                                         <button class="action-btn cancel" type="submit">Cancel</button>
@@ -151,55 +148,5 @@ $paymentLabel = [
         </table>
     </div>
 </div>
-
-<?php if ($role === 'customer'): ?>
-<div class="schedule-flow" style="margin-top: 32px; padding: 24px; background: var(--auth-ivory); border: 1px solid var(--auth-border); border-radius: 15px;">
-    <div class="page-heading" style="margin-bottom: 16px;">
-        <span class="eyebrow">SCHEDULE</span>
-        <h1>Book an appointment</h1>
-    </div>
-    <p>Follow the booking progression to reserve your slot.</p>
-    <ol class="flow-steps" style="display: flex; gap: 16px; margin: 16px 0; flex-wrap: wrap;">
-        <li class="flow-step <?= !$slots ? 'completed' : '' ?>><span>1</span>Select service</li>
-        <li class="flow-step <?= $slots ? 'completed' : '' ?>><span>2</span>Select date</li>
-        <li class="flow-step <?= !empty($availableSlots) ? 'completed' : '' ?>><span>3</span>Select stylist & time</li>
-        <li class="flow-step <?= $confirmed ? 'completed' : '' ?>><span>4</span>Review reservation</li>
-        <li class="flow-step"><span>5</span>Confirm reservation</li>
-    </ol>
-
-    <?= $service ?>
-    <?php if ($service): ?>
-        <form method="get" action="/appointments/schedule" class="mb-4">
-            <input type="hidden" name="service_id" value="<?= esc($service['id']) ?>">
-            <input type="date" name="date" value="<?= esc($date) ?>" min="<?= esc(date('Y-m-d')) ?>" required>
-            <button class="primary-btn small" type="submit">Show available dates →</button>
-        </form>
-    <?php endif ?>
-
-    <?php if (! $service): ?><p>Please select a service first.<p><?php endif ?>
-    <?php if ($date && ! $service): ?><p>Please select a date.<p><?php endif ?>
-
-    <?php if (! empty($availableSlots) || ! empty($slots)): ?>
-        <div class="slot-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px;">
-            <?php foreach ($availableSlots as $slot): ?>
-                <label class="slot-option" style="border: 1px solid var(--border); border-radius: 8px; padding: 12px; text-align: center;">
-                    <input type="radio" name="slot" value="<?= esc($slot['start_time']) ?>" required>
-                    <span><?= esc($slot['start_time']) ?> – <?= esc($slot['end_time']) ?>\n<small><?= esc($slot['stylist_name']) ?></small></span>
-                </label>
-            <?php endforeach ?>
-            <?php foreach ($slots as $slot): ?>
-                <label class="slot-option" style="border: 1px solid var(--border); border-radius: 8px; padding: 12px; text-align: center; background: var(--auth-champagne); color: var(--auth-ink);">
-                    <input type="radio" name="slot" value="<?= esc($slot['start_time']) ?>" disabled>
-                    <span><?= esc($slot['start_time']) ?> – <?= esc($slot['end_time']) ?>\n<small><?= esc($slot['stylist_name']) ?></small></span>
-                </label>
-            <?php endforeach ?>
-        </div>
-    <?php endif ?>
-
-    <?php if (empty($availableSlots) && empty($slots)): ?><p>No slots available on this date. Try another date.<p><?php endif ?>
-
-    <?php if (! $confirmed): ?><a class="primary-btn full-btn" href="" onclick="return false;" style="padding: 12px; margin-top: 16px; background: var(--auth-deep); color: var(--auth-ivory);">Reserve slot → (not yet implemented)</a><?php endif ?>
-</div>
-<?php endif ?>
 
 <?= $this->endSection() ?>

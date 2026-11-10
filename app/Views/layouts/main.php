@@ -35,7 +35,7 @@ if (session('errors')) {
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/assets/css/app.css">
+    <link rel="stylesheet" href="<?= base_url('assets/css/app.css') ?>">
 </head>
 <body>
 <div class="app <?= $loggedIn ? '' : 'guest' ?>">
@@ -51,19 +51,19 @@ if (session('errors')) {
             </div>
 
             <nav>
-                <a class="nav-item <?= $path === 'dashboard' ? 'active' : '' ?>" href="/dashboard"><span>⌂</span> Dashboard</a>
+                <a class="nav-item <?= $path === 'dashboard' ? 'active' : '' ?>" href="<?= site_url('dashboard') ?>"><span>⌂</span> Dashboard</a>
                 <?php if ($isWorker || $role === 'customer'): ?>
-                    <a class="nav-item <?= str_starts_with($path, 'appointments') ? 'active' : '' ?>" href="/appointments"><span>◷</span> <?= $role === 'customer' ? 'My Bookings' : 'Appointments' ?></a>
+                    <a class="nav-item <?= str_starts_with($path, 'appointments') ? 'active' : '' ?>" href="<?= site_url('appointments') ?>"><span>◷</span> <?= $role === 'customer' ? 'My Bookings' : 'Appointments' ?></a>
                 <?php endif ?>
                 <?php if ($role === 'customer'): ?>
-                    <a class="nav-item <?= str_starts_with($path, 'book') ? 'active' : '' ?>" href="/book"><span>✦</span> Book</a>
+                    <a class="nav-item <?= str_starts_with($path, 'book') ? 'active' : '' ?>" href="<?= site_url('book') ?>"><span>✦</span> Book</a>
                 <?php endif ?>
                 <?php if ($isWorker): ?>
-                    <a class="nav-item <?= str_starts_with($path, 'services') ? 'active' : '' ?>" href="/services"><span>✦</span> Services</a>
+                    <a class="nav-item <?= str_starts_with($path, 'services') ? 'active' : '' ?>" href="<?= site_url('services') ?>"><span>✦</span> Services</a>
                 <?php endif ?>
                 <?php if ($isStaff): ?>
-                    <a class="nav-item <?= str_starts_with($path, 'clients') ? 'active' : '' ?>" href="/clients"><span>♙</span> Clients</a>
-                    <a class="nav-item <?= str_starts_with($path, 'staff') ? 'active' : '' ?>" href="/staff"><span>♧</span> Staff</a>
+                    <a class="nav-item <?= str_starts_with($path, 'clients') ? 'active' : '' ?>" href="<?= site_url('clients') ?>"><span>♙</span> Clients</a>
+                    <a class="nav-item <?= str_starts_with($path, 'staff') ? 'active' : '' ?>" href="<?= site_url('staff') ?>"><span>♧</span> Staff</a>
                 <?php endif ?>
             </nav>
 
@@ -93,7 +93,7 @@ if (session('errors')) {
             </div>
 
             <?php if ($loggedIn): ?>
-                <form class="top-search" method="get" action="/appointments">
+                <form class="top-search" method="get" action="<?= site_url('appointments') ?>">
                     <span>⌕</span>
                     <input type="text" name="q" placeholder="Search appointments, clients..." value="<?= esc(service('request')->getGet('q') ?? '') ?>">
                 </form>
@@ -107,12 +107,12 @@ if (session('errors')) {
                         <div class="avatar"><?= esc($initials) ?></div>
                         <div>
                             <strong><?= esc($name) ?></strong>
-                            <small><?= esc($roleLabel) ?> <a class="logout-link" href="/logout">Logout</a></small>
+                            <small><?= esc($roleLabel) ?> <a class="logout-link" href="<?= site_url('logout') ?>">Logout</a></small>
                         </div>
                     </div>
                 <?php else: ?>
-                    <a class="nav-item" href="/login">Login</a>
-                    <a class="nav-item" href="/register">Register</a>
+                    <a class="nav-item" href="<?= site_url('login') ?>">Login</a>
+                    <a class="nav-item" href="<?= site_url('register') ?>">Register</a>
                 <?php endif ?>
             </div>
         </header>
@@ -126,6 +126,6 @@ if (session('errors')) {
 <?php if ($flash): ?>
     <div id="toast" class="toast show"><?= esc($flash) ?></div>
 <?php endif ?>
-<script src="/assets/js/app.js"></script>
+<script src="<?= base_url('assets/js/app.js') ?>"></script>
 </body>
 </html>
