@@ -25,6 +25,40 @@ class BookingController extends BaseController
         ]);
     }
 
+    public function myBookings()
+    {
+        $statusFilter = $this->request->getGet('status') ?? '';
+
+        $appointmentsQuery = db_connect()->table('appointments')
+            ->select('appointments.*, s.name AS service_name, cu.first_name AS customer_first, cu.last_name AS customer_last, st.first_name AS stylist_first, st.last_name AS stylist_last, t.payment_status, t.deposit_amount, t.total_amount')
+            ->join('services s', 's.id = appointments.service_id', 'left')
+            ->join('users cu', 'cu.id = appointments.customer_id', 'left')
+            ->join('users st', 'st.id = appointments.stylist_id', 'left')
+            ->join('transactions t', 't.appointment_id = appointments.id', 'left')
+            ->where('appointments.customer_id', session('user_id'));
+
+        if ($statusFilter) {
+            $appointmentsQuery->where('appointments.status', $statusFilter);
+        }
+
+        $bookings = $appointmentsQuery
+            ->orderBy('appointments.appointment_date', 'DESC')
+            ->get()
+            ->getResultArray();
+
+        return view('booking/index', [
+            'title' => 'My Bookings',
+            'bookings' => $bookings,
+            'statusFilter' => $statusFilter,
+            'statusLabel' => [
+                'pending_payment' => 'Pending Payment',
+                'confirmed' => 'Confirmed',
+                'cancelled' => 'Cancelled',
+                'completed' => 'Completed',
+            ],
+        ]);
+    }
+
     public function show($serviceId = null)
     {
         $service = (new ServiceModel())->where('is_active', 1)->find((int) $serviceId);

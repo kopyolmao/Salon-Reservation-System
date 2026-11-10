@@ -8,33 +8,40 @@ class Dashboard extends BaseController
     {
         $today = date('Y-m-d');
 
-        $todayCount = $this->appointments()
+        // Critical data consistency: use same source of truth for all dashboard data
+        $appointmentsQuery = $this->appointments();
+
+        $todayCount = $appointmentsQuery
             ->where('appointment_date', $today)
             ->countAllResults();
 
-        $confirmed = $this->appointments()
+        $confirmed = $appointmentsQuery
             ->where('appointment_date', $today)
             ->where('status', 'confirmed')
             ->countAllResults();
 
-        $pending = $this->appointments()
+        $pending = $appointmentsQuery
             ->where('appointment_date', $today)
             ->where('status', 'pending_payment')
             ->countAllResults();
 
-        $depositRow = $this->appointments()
+        // Deposits paid from transactions table, consistent with appointment records
+        $depositRow = $appointmentsQuery
             ->selectSum('transactions.deposit_amount', 'total')
-            ->join('transactions', 'transactions.appointment_id = appointments.id')
+            ->join('transactions', 'transactions.appointment_id = appointments.id', 'left')
             ->where('appointment_date', $today)
             ->whereIn('transactions.payment_status', ['deposit_paid', 'fully_paid'])
             ->get()
             ->getRowArray();
 
-        $schedule = $this->appointments()
+        $deposits = (float) ($depositRow['total'] ?? 0);
+
+        // Schedule: actual appointments for today, joined with service, customer, stylist, and transaction data
+        $schedule = $appointmentsQuery
             ->select('appointments.*, s.name AS service_name, cu.first_name AS customer_first, cu.last_name AS customer_last, st.first_name AS stylist_first, st.last_name AS stylist_last, t.payment_status, t.deposit_amount')
-            ->join('services s', 's.id = appointments.service_id')
-            ->join('users cu', 'cu.id = appointments.customer_id')
-            ->join('users st', 'st.id = appointments.stylist_id')
+            ->join('services s', 's.id = appointments.service_id', 'left')
+            ->join('users cu', 'cu.id = appointments.customer_id', 'left')
+            ->join('users st', 'st.id = appointments.stylist_id', 'left')
             ->join('transactions t', 't.appointment_id = appointments.id', 'left')
             ->where('appointment_date', $today)
             ->orderBy('start_time', 'ASC')
@@ -42,9 +49,10 @@ class Dashboard extends BaseController
             ->get()
             ->getResultArray();
 
-        $topServices = $this->appointments()
+        // Top services: consistently derived from the same appointment records
+        $topServices = $appointmentsQuery
             ->select('s.name, s.price, COUNT(appointments.id) AS bookings')
-            ->join('services s', 's.id = appointments.service_id')
+            ->join('services s', 's.id = appointments.service_id', 'left')
             ->groupBy('appointments.service_id, s.name, s.price')
             ->orderBy('bookings', 'DESC')
             ->limit(5)
@@ -56,7 +64,7 @@ class Dashboard extends BaseController
             'todayCount' => $todayCount,
             'confirmed' => $confirmed,
             'pending' => $pending,
-            'deposits' => (float) ($depositRow['total'] ?? 0),
+            'deposits' => $deposits,
             'schedule' => $schedule,
             'topServices' => $topServices,
         ]);

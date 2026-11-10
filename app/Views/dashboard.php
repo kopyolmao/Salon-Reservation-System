@@ -63,7 +63,7 @@ $statusLabel = [
                 <?= $isCustomer ? 'Book an appointment' : 'Open appointments' ?> →
             </a>
         </div>
-        <div class="hero-decoration">✦</div>
+        <div class="hero-decoration" style="display: none;">✦</div>
     </div>
 
     <div class="reservation-policy">
@@ -83,7 +83,7 @@ $statusLabel = [
             <b>Before</b>
         </div>
         <div class="policy-row">
-            <div class="policy-number">03</div>
+            <div class"policy-number">03</div>
             <div><strong>Payment Hold</strong><p>Unpaid slots expire after 15 minutes</p></div>
             <b>15 min</b>
         </div>
@@ -91,7 +91,7 @@ $statusLabel = [
         <div class="payment-powered">
             <span>ONLINE PAYMENT</span>
             <strong>PayMongo</strong>
-            <small>TEST MODE</small>
+            <small>TEST MODE - not yet integrated</small>
         </div>
     </div>
 </div>
@@ -103,7 +103,7 @@ $statusLabel = [
             <a class="text-btn" href="/appointments">View all →</a>
         </div>
 
-        <?php if ($schedule === []): ?>
+        <?php if (empty($schedule)): ?>
             <div class="empty-state">No appointments scheduled today.</div>
         <?php else: ?>
             <?php foreach ($schedule as $item): ?>
@@ -125,7 +125,7 @@ $statusLabel = [
             <div><span class="eyebrow">POPULAR</span><h3>Top Services</h3></div>
         </div>
 
-        <?php if ($topServices === []): ?>
+        <?php if (empty($topServices)): ?>
             <div class="empty-state">No bookings yet.</div>
         <?php else: ?>
             <?php foreach ($topServices as $index => $service): ?>

@@ -123,17 +123,18 @@ nav {
 
   text-align: left;
 
-  padding: 13px 14px;
+  padding: 12px 14px;
 
   border-radius: 10px;
 
   display: flex;
-  gap: 13px;
+  gap: 12px;
   align-items: center;
 
   font-size: 14px;
 
   transition: .2s;
+  align-self: start;
 }
 
 .nav-item span {
@@ -150,6 +151,15 @@ nav {
 .nav-item.active {
   background: #3a3631;
   color: white;
+}
+
+.nav-item .badge {
+  margin-left: auto;
+  font-size: 10px;
+  padding: 3px 6px;
+  border-radius: 10px;
+  background: #4a453d;
+  color: #d4c8c0;
 }
 
 .policy-card {
@@ -246,9 +256,13 @@ nav {
 
   position: sticky;
   top: 0;
-  z-index: 30;
+  z-index: 60;
 
   backdrop-filter: blur(12px);
+}
+
+.main > .page {
+  margin-top: 74px;
 }
 
 .top-search {
@@ -1962,6 +1976,432 @@ button, .primary-btn, .secondary-btn, .light-btn, .text-btn, .action-btn { font-
   display: flex;
   flex-direction: column;
 }
+
+/* ================= FLOW STEPS ================= */
+
+.flow-steps {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.flow-step {
+  flex: 1;
+  min-width: 64px;
+  text-align: center;
+  color: var(--auth-muted);
+  font-size: 12px;
+  transition: color .2s;
+}
+
+.flow-step.completed {
+  color: var(--auth-champagne);
+}
+
+.flow-step span {
+  display: block;
+  width: 32px;
+  height: 32px;
+  border: 2px solid var(--auth-border);
+  border-radius: 50%;
+  margin: 0 auto 4px;
+  font-size: 14px;
+  line-height: 1;
+  background: var(--auth-ivory);
+}
+
+.flow-step.completed span {
+  border-color: var(--auth-champagne);
+  background: var(--auth-champagne);
+  color: var(--auth-ivory);
+}
+
+/* ================= SLOT OPTIONS ================= */
+
+.slot-option {
+  cursor: pointer;
+  transition: background .2s, color .2s;
+}
+
+.slot-option input { display: none; }
+
+.slot-option span {
+  display: block;
+  padding: 6px 0;
+  color: var(--auth-muted);
+  font-size: 10px;
+}
+
+.slot-option input:checked + span {
+  color: var(--auth-ivory);
+  background: var(--auth-deep);
+}
+
+.slot-option small {
+  display: block;
+  font-size: 8px;
+  color: var(--auth-muted);
+  margin-top: 2px;
+}
+
+/* ================= RESERVATION PRICE SUMMARY ================= */
+
+.price-summary {
+  margin-top: 20px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  padding: 14px 16px;
+  background: #faf8f4;
+}
+
+.price-summary > div {
+  display: flex;
+  justify-content: space-between;
+  padding: 7px 0;
+  font-size: 10px;
+}
+
+.price-summary .remaining {
+  border-top: 1px solid var(--border);
+  margin-top: 5px;
+  padding-top: 11px;
+}
+
+.price-summary strong {
+  font-size: 12px;
+}
+
+/* ================= SLOT GRID (schedule view) ================= */
+
+.slot-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.slot-option {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px;
+  text-align: center;
+  transition: background .2s, color .2s;
+  cursor: pointer;
+}
+
+.slot-option:hover,
+.slot-option:focus-visible {
+  border-color: var(--champagne);
+  background: var(--champagne);
+  color: var(--auth-ink);
+}
+
+.slot-option:focus {
+  outline: 2px solid var(--champagne);
+  outline-offset: 2px;
+}
+
+.slot-option input { display: none; }
+
+.slot-option span {
+  display: block;
+  padding: 6px 0;
+  color: var(--auth-muted);
+  font-size: 10px;
+}
+
+.slot-option input:checked + span {
+  color: var(--auth-ivory);
+  background: var(--auth-deep);
+}
+
+.slot-option small {
+  display: block;
+  font-size: 8px;
+  color: var(--auth-muted);
+  margin-top: 2px;
+}
+
+.slot-option.disabled {
+  opacity: .6;
+  pointer-events: none;
+}
+
+/* ================= FLOW STEPS (appointments) ================= */
+
+.flow-steps {
+  display: flex;
+  gap: 16px;
+  margin: 16px 0;
+  flex-wrap: wrap;
+  list-style: none;
+  padding: 0;
+}
+
+.flow-step {
+  flex: 1;
+  min-width: 48px;
+  text-align: center;
+  color: #8d857d;
+  font-size: 11px;
+  line-height: 1.4;
+  position: relative;
+}
+
+.flow-step.completed {
+  color: var(--auth-champagne);
+}
+
+.flow-step span {
+  display: block;
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--border);
+  border-radius: 50%;
+  margin: 0 auto 4px;
+  font-size: 12px;
+  line-height: 1.2;
+  background: white;
+}
+
+.flow-step.completed span {
+  border-color: var(--champagne);
+  background: var(--champagne);
+  color: var(--auth-ivory);
+}
+
+.flow-step .label {
+  font-size: 9px;
+  margin-top: 4px;
+}
+
+/* ================= TABLE IMPROVEMENTS ================= */
+
+th {
+  background: #faf8f4;
+  text-align: left;
+  color: #9b938a;
+  font-size: 8px;
+  letter-spacing: 1px;
+  padding: 13px 16px;
+}
+
+td {
+  padding: 15px 16px;
+  font-size: 10px;
+}
+
+.status,
+.payment-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 8px;
+  border-radius: 20px;
+  font-size: 8px;
+  font-weight: 700;
+}
+
+.status.pending {
+  background: var(--orange-light);
+  color: var(--orange);
+}
+
+.status.confirmed {
+  background: var(--green-light);
+  color: var(--green);
+}
+
+.status.checked {
+  background: #e8e6f2;
+  color: #655e8c;
+}
+
+.status.completed {
+  background: #e6eee8;
+  color: #4c7658;
+}
+
+.status.cancelled {
+  background: #eceae7;
+  color: #858078;
+}
+
+.payment-status {
+  background: #f0eee9;
+  color: #6d655d;
+}
+
+.payment-status.paid {
+  background: var(--green-light);
+  color: var(--green);
+}
+
+.payment-status.forfeited {
+  background: var(--red-light);
+  color: var(--red);
+}
+
+.payment-status.refunded {
+  background: #e8e6f2;
+  color: #655e8c;
+}
+
+.action-btn {
+  border: none;
+  padding: 6px 8px;
+  border-radius: 6px;
+  font-size: 8px;
+  font-weight: 700;
+}
+
+.action-btn.check {
+  background: #e8e6f2;
+  color: #655e8c;
+}
+
+.action-btn.complete {
+  background: var(--green-light);
+  color: var(--green);
+}
+
+.action-btn.cancel {
+  background: #eceae7;
+  color: #77716a;
+}
+
+.action-btn.pay {
+  background: var(--gold-light);
+  color: #8f6d3c;
+}
+
+.empty-state {
+  padding: 18px 0;
+  text-align: center;
+  color: #9a928a;
+  font-size: 10px;
+}
+
+.row-muted {
+  color: #b3aca4;
+}
+
+.meta-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.meta-pill {
+  background: #f0eee9;
+  color: #6d655d;
+  padding: 4px 8px;
+  border-radius: 20px;
+  font-size: 8px;
+  font-weight: 700;
+}
+
+.alert {
+  border-radius: 10px;
+  padding: 12px 15px;
+  margin-bottom: 18px;
+  font-size: 11px;
+  border: 1px solid var(--border);
+  background: white;
+}
+
+.alert-danger {
+  background: var(--red-light);
+  color: var(--red);
+  border-color: #e5c6c3;
+}
+
+.alert-success {
+  background: var(--green-light);
+  color: var(--green);
+  border-color: #cfe0d2;
+}
+
+.alert ul { margin: 0; padding-left: 18px; }
+
+.guest .main { margin-left: 0; }
+
+@media (max-width: 1100px) {
+  .stats-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .dashboard-grid,
+  .content-grid {
+    grid-template-columns: 1fr;
+  }
+  .services-grid,
+  .clients-grid,
+  .staff-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 800px) {
+  :root {
+    --sidebar-width: 0px;
+  }
+  .sidebar {
+    display: none;
+  }
+  .main {
+    margin-left: 0;
+  }
+  .topbar {
+    padding: 0 20px;
+  }
+  .mobile-brand {
+    display: block;
+    font-family: "Playfair Display", serif;
+  }
+  .top-search {
+    display: none;
+  }
+  .profile div:last-child {
+    display: none;
+  }
+  .page {
+    padding: 25px 20px;
+  }
+  .page-heading {
+    align-items: flex-start;
+    gap: 15px;
+    flex-direction: column;
+  }
+  .stats-grid {
+    grid-template-columns: 1fr;
+  }
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+  .services-grid,
+  .clients-grid,
+  .staff-grid {
+    grid-template-columns: 1fr;
+  }
+  .table-toolbar {
+    flex-direction: column;
+  }
+  .table-search {
+    width: 100%;
+  }
+  .hero-card {
+    padding: 28px;
+  }
+  .hero-card h2 {
+    font-size: 30px;
+  }
+}
+
+.menu-toggle { display: none; border: none; background: transparent; font-size: 20px; color: #625b53; }
+.sidebar.open { display: flex; }
+.logout-link { font-size: 10px; color: #8d857d; text-decoration: none; margin-left: 6px; }
+
 
 /* ---------- Header ---------- */
 

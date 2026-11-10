@@ -86,13 +86,13 @@ if (session('errors')) {
     <?php endif ?>
 
     <main class="main">
-        <header class="topbar">
+        <header class="topbar" style="top: 0; z-index: 50;">
             <div class="mobile-brand">
                 <button class="menu-toggle" id="menuToggle" type="button" aria-label="Menu">☰</button>
                 <strong>LUMÉ</strong>
             </div>
 
-            <?php if ($loggedIn && $isWorker): ?>
+            <?php if ($loggedIn): ?>
                 <form class="top-search" method="get" action="/appointments">
                     <span>⌕</span>
                     <input type="text" name="q" placeholder="Search appointments, clients..." value="<?= esc(service('request')->getGet('q') ?? '') ?>">
@@ -117,7 +117,7 @@ if (session('errors')) {
             </div>
         </header>
 
-        <div class="page">
+        <div class="page" style="margin-top: 74px;">
             <?= $this->renderSection('content') ?>
         </div>
     </main>
