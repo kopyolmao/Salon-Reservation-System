@@ -12,6 +12,7 @@ $statusClass = [
     'in_progress' => 'checked',
     'completed' => 'completed',
     'cancelled' => 'cancelled',
+    'expired' => 'expired',
 ];
 $statusLabel = [
     'pending_payment' => 'Pending Payment',
@@ -19,17 +20,28 @@ $statusLabel = [
     'in_progress' => 'In Progress',
     'completed' => 'Completed',
     'cancelled' => 'Cancelled',
+    'expired' => 'Expired',
 ];
 $paymentClass = [
     'unpaid' => '',
+    'checkout_pending' => '',
     'deposit_paid' => 'paid',
     'fully_paid' => 'paid',
+    'payment_failed' => '',
+    'expired' => '',
+    'refund_pending' => 'refunded',
+    'partially_refunded' => 'refunded',
     'refunded' => 'refunded',
 ];
 $paymentLabel = [
     'unpaid' => 'Unpaid',
+    'checkout_pending' => 'Checkout open',
     'deposit_paid' => 'Deposit Paid',
     'fully_paid' => 'Paid',
+    'payment_failed' => 'Failed',
+    'expired' => 'Expired',
+    'refund_pending' => 'Refund pending',
+    'partially_refunded' => 'Partially refunded',
     'refunded' => 'Refunded',
 ];
 ?>
@@ -68,6 +80,7 @@ $paymentLabel = [
                 <option value="in_progress" <?= $status === 'in_progress' ? 'selected' : '' ?>>In Progress</option>
                 <option value="completed" <?= $status === 'completed' ? 'selected' : '' ?>>Completed</option>
                 <option value="cancelled" <?= $status === 'cancelled' ? 'selected' : '' ?>>Cancelled</option>
+                <option value="expired" <?= $status === 'expired' ? 'selected' : '' ?>>Expired</option>
             </select>
             <button class="secondary-btn" type="submit">Filter</button>
         </form>
@@ -122,7 +135,7 @@ $paymentLabel = [
                         <td>
                             <div class="action-buttons">
                                 <?php if ($isCustomer): ?>
-                                    <?php if ($appointment['status'] === 'pending_payment' && ($appointment['payment_status'] ?? 'unpaid') === 'unpaid'): ?>
+                                    <?php if ($appointment['status'] === 'pending_payment' && in_array($appointment['payment_status'] ?? 'unpaid', ['unpaid', 'checkout_pending', 'payment_failed'], true)): ?>
                                         <a class="action-btn check" href="<?= site_url('payments/' . $appointment['id']) ?>">Pay deposit</a>
                                     <?php else: ?>
                                         <a class="action-btn" href="<?= site_url('payments/' . $appointment['id']) ?>">Details</a>

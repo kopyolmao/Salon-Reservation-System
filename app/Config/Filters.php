@@ -77,7 +77,8 @@ class Filters extends BaseFilters
     public array $globals = [
         'before' => [
             // 'honeypot',
-            'csrf',
+            // PayMongo signs its own payloads; the webhook route has no CSRF token.
+            'csrf' => ['except' => ['api/webhooks/paymongo']],
             // 'invalidchars',
         ],
         'after' => [

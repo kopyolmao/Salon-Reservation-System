@@ -2,13 +2,13 @@
 
 namespace App\Controllers;
 
-use App\Services\BookingService;
+use App\Services\ReservationService;
 
 class Dashboard extends BaseController
 {
     public function index(): string
     {
-        (new BookingService())->expireStaleHolds();
+        (new ReservationService())->expireDueHolds();
 
         return session('role') === 'customer'
             ? $this->customerDashboard()

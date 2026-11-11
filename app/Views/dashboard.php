@@ -14,6 +14,7 @@ $statusClass = [
     'in_progress' => 'checked',
     'completed' => 'completed',
     'cancelled' => 'cancelled',
+    'expired' => 'expired',
 ];
 $statusLabel = [
     'pending_payment' => 'Pending Payment',
@@ -21,6 +22,7 @@ $statusLabel = [
     'in_progress' => 'In Progress',
     'completed' => 'Completed',
     'cancelled' => 'Cancelled',
+    'expired' => 'Expired',
 ];
 ?>
 <div class="page-heading">

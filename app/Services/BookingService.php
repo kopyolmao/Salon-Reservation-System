@@ -7,9 +7,8 @@ use RuntimeException;
 
 class BookingService
 {
-    private const ACTIVE_STATUSES = ['pending_payment', 'confirmed'];
+    private const ACTIVE_STATUSES = ['pending_payment', 'confirmed', 'in_progress'];
     private const DEPOSIT_PERCENTAGE = 20.00;
-    private const HOLD_MINUTES = 15;
 
     protected $db;
 
@@ -19,25 +18,6 @@ class BookingService
     {
         $this->db = db_connect();
         $this->services = new ServiceModel();
-    }
-
-    /**
-     * Release unpaid holds older than HOLD_MINUTES. Runs on read paths, so the
-     * 15-minute limit is enforced by the backend without a cron job.
-     * shortcut: lazy expiry; move to `php spark bookings:expire-pending` if
-     * a scheduler becomes available.
-     */
-    public function expireStaleHolds(): void
-    {
-        $cutoff = date('Y-m-d H:i:s', time() - self::HOLD_MINUTES * 60);
-
-        $this->db->table('appointments')
-            ->where('status', 'pending_payment')
-            ->where('created_at <', $cutoff)
-            ->update([
-                'status' => 'cancelled',
-                'updated_at' => date('Y-m-d H:i:s'),
-            ]);
     }
 
     /**
@@ -66,39 +46,6 @@ class BookingService
      * automatically; staff handle them manually.
      *
      * @return array<string, mixed>
-     */
-    public function cancelOwned(int $appointmentId, int $customerId): array
-    {
-        $appointment = $this->findOwned($appointmentId, $customerId);
-
-        if (! $appointment) {
-            throw new RuntimeException('Reservation not found.');
-        }
-
-        if (! in_array($appointment['status'], ['pending_payment', 'confirmed'], true)) {
-            throw new RuntimeException('This reservation can no longer be cancelled.');
-        }
-
-        if ($appointment['appointment_date'] < date('Y-m-d')) {
-            throw new RuntimeException('Past reservations cannot be cancelled.');
-        }
-
-        $this->db->table('appointments')
-            ->where('id', $appointmentId)
-            ->where('customer_id', $customerId)
-            ->update([
-                'status' => 'cancelled',
-                'updated_at' => date('Y-m-d H:i:s'),
-            ]);
-
-        return $appointment;
-    }
-
-    /**
-     * Build every bookable slot for an active service on a given date.
-     * Slot length equals the service duration; no buffer is added.
-     *
-     * @return list<array{stylist_id: int, stylist_name: string, start_time: string, end_time: string}>
      */
     public function getAvailableSlots(int $serviceId, string $date): array
     {
@@ -230,8 +177,8 @@ class BookingService
 
             $existing = $this->db->query(
                 'SELECT start_time, end_time FROM appointments
-                 WHERE appointment_date = ? AND stylist_id = ? AND status IN (?, ?) FOR UPDATE',
-                [$date, $stylistId, self::ACTIVE_STATUSES[0], self::ACTIVE_STATUSES[1]]
+                 WHERE appointment_date = ? AND stylist_id = ? AND status IN (?, ?, ?) FOR UPDATE',
+                [$date, $stylistId, self::ACTIVE_STATUSES[0], self::ACTIVE_STATUSES[1], self::ACTIVE_STATUSES[2]]
             )->getResultArray();
 
             if ($this->overlaps($start, $end, $existing)) {
@@ -254,6 +201,7 @@ class BookingService
                 'start_time' => $this->formatMinutes($start),
                 'end_time' => $this->formatMinutes($end),
                 'status' => 'pending_payment',
+                'payment_expires_at' => date('Y-m-d H:i:s', strtotime($now) + ReservationService::HOLD_MINUTES * 60),
                 'is_overtime' => 0,
                 'created_at' => $now,
                 'updated_at' => $now,

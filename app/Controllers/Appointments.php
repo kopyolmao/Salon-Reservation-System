@@ -2,11 +2,14 @@
 
 namespace App\Controllers;
 
+use App\Services\ReservationService;
+use RuntimeException;
+
 class Appointments extends BaseController
 {
     public function index()
     {
-        (new \App\Services\BookingService())->expireStaleHolds();
+        (new ReservationService())->expireDueHolds();
 
         $q = trim((string)($this->request->getGet('q') ?? ''));
         $status = (string)($this->request->getGet('status') ?? '');
@@ -34,7 +37,7 @@ class Appointments extends BaseController
                 ->groupEnd();
         }
 
-        if (in_array($status, ['pending_payment', 'confirmed', 'in_progress', 'completed', 'cancelled'], true)) {
+        if (in_array($status, ReservationService::STATUSES, true)) {
             $builder->where('appointments.status', $status);
         }
 
@@ -55,37 +58,30 @@ class Appointments extends BaseController
 
     public function updateStatus($id = null)
     {
-        $target = (string)$this->request->getPost('status');
-        $appointment = db_connect()->table('appointments')->where('id', (int)$id)->get()->getRowArray();
+        $target = (string) $this->request->getPost('status');
+        $appointment = db_connect()->table('appointments')->where('id', (int) $id)->get()->getRowArray();
 
-        if (!$appointment) {
+        if (! $appointment) {
             return redirect()->to('/appointments')->with('error', 'Appointment not found.');
         }
 
         $role = session('role');
 
-        if ($role === 'stylist' && (int)$appointment['stylist_id'] !== (int)session('user_id')) {
-            return redirect()->to('/appointments')->with('error', 'You can only update your own appointments.');
+        if ($role === 'stylist') {
+            if ((int) $appointment['stylist_id'] !== (int) session('user_id')) {
+                return redirect()->to('/appointments')->with('error', 'You can only update your own appointments.');
+            }
+
+            if (! in_array($target, ['in_progress', 'completed'], true)) {
+                return redirect()->to('/appointments')->with('error', 'You cannot make that change.');
+            }
         }
 
-        $transitions = [
-            'pending_payment' => ['cancelled'],
-            'confirmed' => ['in_progress', 'cancelled'],
-            'in_progress' => ['completed'],
-        ];
-
-        if (!in_array($target, $transitions[$appointment['status']] ?? [], true)) {
-            return redirect()->to('/appointments')->with('error', 'That status change is not allowed.');
+        try {
+            (new ReservationService())->transition((int) $id, $target);
+        } catch (RuntimeException $e) {
+            return redirect()->to('/appointments')->with('error', $e->getMessage());
         }
-
-        if ($role === 'stylist' && !in_array($target, ['in_progress', 'completed'], true)) {
-            return redirect()->to('/appointments')->with('error', 'You cannot cancel appointments.');
-        }
-
-        db_connect()->table('appointments')->where('id', (int)$id)->update([
-            'status' => $target,
-            'updated_at' => date('Y-m-d H:i:s'),
-        ]);
 
         return redirect()->to('/appointments')->with('success', 'Appointment updated.');
     }

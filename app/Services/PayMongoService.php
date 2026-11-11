@@ -9,7 +9,6 @@ use RuntimeException;
  * PayMongo Checkout Sessions. The secret key never leaves the server.
  * Payment is confirmed only by reading the session back from PayMongo, never
  * by trusting the return URL.
- * shortcut: return-page verification; add a signed webhook when a public URL exists.
  */
 class PayMongoService
 {
@@ -23,6 +22,11 @@ class PayMongoService
     public function isConfigured(): bool
     {
         return str_starts_with($this->config->secretKey, 'sk_');
+    }
+
+    public function hasWebhookSecret(): bool
+    {
+        return trim($this->config->webhookSecret) !== '';
     }
 
     /**
@@ -76,7 +80,7 @@ class PayMongoService
     }
 
     /**
-     * @return array{paid: bool, payment_id: ?string, method: ?string}
+     * @return array{paid: bool, payment_id: ?string, method: ?string, amount: ?int, currency: ?string}
      */
     public function verifySession(string $sessionId): array
     {
@@ -89,11 +93,45 @@ class PayMongoService
                     'paid' => true,
                     'payment_id' => (string) ($payment['id'] ?? ''),
                     'method' => (string) ($payment['attributes']['source']['type'] ?? 'paymongo'),
+                    'amount' => isset($payment['attributes']['amount']) ? (int) $payment['attributes']['amount'] : null,
+                    'currency' => isset($payment['attributes']['currency']) ? (string) $payment['attributes']['currency'] : null,
                 ];
             }
         }
 
-        return ['paid' => false, 'payment_id' => null, 'method' => null];
+        return ['paid' => false, 'payment_id' => null, 'method' => null, 'amount' => null, 'currency' => null];
+    }
+
+    /**
+     * PayMongo signs `timestamp.body` with HMAC-SHA256. Header format:
+     * `t=123,te=<test signature>,li=<live signature>`.
+     */
+    public function verifyWebhookSignature(string $rawBody, ?string $header): bool
+    {
+        if (! $this->hasWebhookSecret() || $header === null || $header === '') {
+            return false;
+        }
+
+        $parts = [];
+
+        foreach (explode(',', $header) as $segment) {
+            $pair = explode('=', trim($segment), 2);
+
+            if (count($pair) === 2) {
+                $parts[$pair[0]] = $pair[1];
+            }
+        }
+
+        $timestamp = $parts['t'] ?? null;
+        $signature = $parts['te'] ?? $parts['li'] ?? null;
+
+        if ($timestamp === null || $signature === null) {
+            return false;
+        }
+
+        $expected = hash_hmac('sha256', $timestamp . '.' . $rawBody, $this->config->webhookSecret);
+
+        return hash_equals($expected, $signature);
     }
 
     /**

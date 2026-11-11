@@ -964,6 +964,11 @@ td {
   color: #858078;
 }
 
+.status.expired {
+  background: #f3ece2;
+  color: #8a7355;
+}
+
 .payment-status {
   background: #f0eee9;
   color: #6d655d;
@@ -2198,6 +2203,11 @@ td {
 .status.cancelled {
   background: #eceae7;
   color: #858078;
+}
+
+.status.expired {
+  background: #f3ece2;
+  color: #8a7355;
 }
 
 .payment-status {

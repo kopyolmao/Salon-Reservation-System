@@ -127,6 +127,8 @@ class InitialSystemSeeder extends Seeder
                 'start_time' => $start,
                 'end_time' => $end,
                 'status' => $status,
+                'payment_expires_at' => $status === 'pending_payment' ? date('Y-m-d H:i:s', strtotime($now) + 15 * 60) : null,
+                'confirmed_at' => $status === 'confirmed' ? $now : null,
                 'is_overtime' => 0,
                 'created_at' => $now,
                 'updated_at' => $now,

@@ -9,6 +9,7 @@ $statusClass = [
     'in_progress' => 'checked',
     'completed' => 'completed',
     'cancelled' => 'cancelled',
+    'expired' => 'expired',
 ];
 $statusLabel = [
     'pending_payment' => 'Pending Payment',
@@ -16,6 +17,7 @@ $statusLabel = [
     'in_progress' => 'In Progress',
     'completed' => 'Completed',
     'cancelled' => 'Cancelled',
+    'expired' => 'Expired',
 ];
 $otherDue = array_values(array_filter($due, static fn (array $row): bool => ! $upcoming || (int) $row['id'] !== (int) $upcoming['id']));
 ?>
@@ -45,7 +47,7 @@ $otherDue = array_values(array_filter($due, static fn (array $row): bool => ! $u
             <div class="pay-row"><span>Stylist</span><strong><?= esc($upcoming['stylist_first'] . ' ' . $upcoming['stylist_last']) ?></strong></div>
             <div class="pay-row"><span>Date &amp; time</span><strong><?= esc(date('D, M j, Y', strtotime($upcoming['appointment_date']))) ?> · <?= esc(substr($upcoming['start_time'], 0, 5)) ?></strong></div>
             <div class="pay-row"><span>Reservation</span><span class="status <?= esc($statusClass[$upcoming['status']] ?? 'cancelled') ?>"><?= esc($statusLabel[$upcoming['status']] ?? $upcoming['status']) ?></span></div>
-            <div class="pay-row"><span>Payment</span><strong><?= $upcoming['payment_status'] === 'unpaid' ? 'Deposit due ₱' . esc(number_format((float) $upcoming['deposit_amount'], 2)) : 'Deposit paid' ?></strong></div>
+            <div class="pay-row"><span>Payment</span><strong><?= in_array($upcoming['payment_status'], ['unpaid', 'checkout_pending', 'payment_failed'], true) ? 'Deposit due ₱' . esc(number_format((float) $upcoming['deposit_amount'], 2)) : 'Deposit paid' ?></strong></div>
         </div>
 
         <div class="pay-actions">

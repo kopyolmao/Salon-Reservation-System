@@ -12,6 +12,7 @@ final class BookingServiceTest extends CIUnitTestCase
     use DatabaseTestTrait;
 
     protected $refresh = true;
+    protected $namespace = 'App';
 
     private int $serviceId;
     private int $stylistId;

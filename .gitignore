@@ -16,6 +16,9 @@
 /writable/tests/*
 !/writable/tests/index.html
 
+# PHPUnit cache and logs
+/build/
+
 #-------------------------
 # Environment
 #-------------------------

@@ -47,6 +47,7 @@
 #--------------------------------------------------------------------
 
 # paymongo.secretKey = sk_test_...
+# paymongo.webhookSecret = whsec_...
 
 # If you use MySQLi as tests, first update the values of Config\Database::$tests.
 # database.tests.hostname = localhost

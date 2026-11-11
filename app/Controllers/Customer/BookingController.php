@@ -8,6 +8,7 @@ use App\Models\ServiceModel;
 use App\Models\TransactionModel;
 use App\Models\UserModel;
 use App\Services\BookingService;
+use App\Services\ReservationService;
 use RuntimeException;
 
 class BookingController extends BaseController
@@ -86,7 +87,7 @@ class BookingController extends BaseController
     public function cancel($appointmentId = null)
     {
         try {
-            (new BookingService())->cancelOwned((int) $appointmentId, (int) session('user_id'));
+            (new ReservationService())->cancel((int) $appointmentId, (int) session('user_id'));
         } catch (RuntimeException $e) {
             return redirect()->to(site_url('appointments'))->with('error', $e->getMessage());
         }

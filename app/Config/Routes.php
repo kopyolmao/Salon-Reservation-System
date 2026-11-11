@@ -30,3 +30,6 @@ $routes->post('appointments/(:num)/cancel', 'Customer\BookingController::cancel/
 $routes->get('payments/(:num)', 'Customer\PaymentController::show/$1', ['filter' => ['auth', 'role:customer']]);
 $routes->post('payments/(:num)/checkout', 'Customer\PaymentController::checkout/$1', ['filter' => ['auth', 'role:customer']]);
 $routes->get('payments/(:num)/return', 'Customer\PaymentController::complete/$1', ['filter' => ['auth', 'role:customer']]);
+
+// PayMongo calls this without a session or CSRF token; the signature is the auth.
+$routes->post('api/webhooks/paymongo', 'Api\PayMongoWebhook::handle');

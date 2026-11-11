@@ -5,6 +5,7 @@ namespace App\Controllers\Customer;
 use App\Controllers\BaseController;
 use App\Services\BookingService;
 use App\Services\PayMongoService;
+use App\Services\ReservationService;
 use CodeIgniter\Exceptions\PageNotFoundException;
 use RuntimeException;
 
@@ -25,82 +26,139 @@ class PaymentController extends BaseController
             'title' => 'Deposit payment',
             'appointment' => $appointment,
             'paymongoReady' => (new PayMongoService())->isConfigured(),
-            'holdExpiresAt' => date('H:i', strtotime($appointment['created_at']) + 15 * 60),
         ]);
     }
 
     public function checkout($appointmentId = null)
     {
         $appointment = $this->ownedAppointment((int) $appointmentId);
+        $paymentUrl = site_url('payments/' . $appointment['id']);
 
-        if ($appointment['status'] !== 'pending_payment' || $appointment['payment_status'] !== 'unpaid') {
-            return redirect()->to(site_url('payments/' . $appointment['id']))
-                ->with('error', 'This reservation does not need a payment.');
+        if (in_array($appointment['payment_status'], ReservationService::PAID_STATUSES, true)) {
+            return redirect()->to($paymentUrl)->with('success', 'Your deposit has already been received.');
+        }
+
+        if ($appointment['status'] !== 'pending_payment' || empty($appointment['transaction_id'])) {
+            return redirect()->to($paymentUrl)->with('error', 'This reservation is not awaiting a deposit.');
+        }
+
+        if ($appointment['payment_expires_at'] !== null && strtotime($appointment['payment_expires_at']) < time()) {
+            return redirect()->to($paymentUrl)
+                ->with('error', 'The payment hold for this reservation has ended. Please book again.');
         }
 
         $paymongo = new PayMongoService();
 
         if (! $paymongo->isConfigured()) {
-            return redirect()->to(site_url('payments/' . $appointment['id']))
-                ->with('error', 'Online payment is not available yet.');
+            return redirect()->to($paymentUrl)->with('error', 'Online payment is not available yet.');
         }
 
+        $db = db_connect();
+
         try {
-            if (! empty($appointment['paymongo_checkout_session_id'])) {
-                $existing = $paymongo->verifySession($appointment['paymongo_checkout_session_id']);
+            // Reuse an open checkout session instead of creating duplicates.
+            $attempt = $db->table('payment_attempts')
+                ->where('transaction_id', (int) $appointment['transaction_id'])
+                ->where('status', 'created')
+                ->orderBy('id', 'DESC')
+                ->get()
+                ->getRowArray();
 
-                if ($existing['paid']) {
-                    $this->recordPayment($appointment, $existing);
+            if ($attempt) {
+                $result = $paymongo->verifySession($attempt['checkout_session_id']);
 
-                    return redirect()->to(site_url('payments/' . $appointment['id']))
-                        ->with('success', 'Deposit received. Your booking is confirmed.');
+                if ($result['paid']) {
+                    $outcome = (new ReservationService())->markDepositPaid((int) $appointment['transaction_id'], $result);
+
+                    return redirect()->to($paymentUrl)->with(
+                        $outcome === 'refund_pending' ? 'error' : 'success',
+                        $this->outcomeMessage($outcome)
+                    );
+                }
+
+                if (! empty($attempt['checkout_url'])) {
+                    return redirect()->to($attempt['checkout_url']);
                 }
             }
 
             $session = $paymongo->createCheckoutSession($appointment, [
-                'id' => $appointment['transaction_id'],
+                'id' => (int) $appointment['transaction_id'],
                 'deposit_amount' => $appointment['deposit_amount'],
             ]);
 
-            db_connect()->table('transactions')
+            $now = date('Y-m-d H:i:s');
+
+            $db->transBegin();
+
+            $db->table('payment_attempts')->insert([
+                'transaction_id' => (int) $appointment['transaction_id'],
+                'checkout_session_id' => $session['id'],
+                'checkout_url' => $session['checkout_url'],
+                'amount' => $appointment['deposit_amount'],
+                'status' => 'created',
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+
+            $db->table('transactions')
                 ->where('id', (int) $appointment['transaction_id'])
-                ->update(['paymongo_checkout_session_id' => $session['id']]);
+                ->update([
+                    'paymongo_checkout_session_id' => $session['id'],
+                    'payment_status' => 'checkout_pending',
+                    'updated_at' => $now,
+                ]);
+
+            $db->transCommit();
 
             return redirect()->to($session['checkout_url']);
         } catch (RuntimeException $e) {
-            return redirect()->to(site_url('payments/' . $appointment['id']))
-                ->with('error', $e->getMessage());
+            $db->transRollback();
+
+            return redirect()->to($paymentUrl)->with('error', $e->getMessage());
         }
     }
 
+    /**
+     * Return URL. Never treats arrival as proof of payment: the session is
+     * read back from PayMongo and reconciliation decides the outcome.
+     */
     public function complete($appointmentId = null)
     {
         $appointment = $this->ownedAppointment((int) $appointmentId);
+        $paymentUrl = site_url('payments/' . $appointment['id']);
 
         if (empty($appointment['paymongo_checkout_session_id'])) {
-            return redirect()->to(site_url('payments/' . $appointment['id']));
+            return redirect()->to($paymentUrl);
         }
 
-        $paymongo = new PayMongoService();
-
         try {
-            $result = $paymongo->verifySession($appointment['paymongo_checkout_session_id']);
+            $result = (new PayMongoService())->verifySession($appointment['paymongo_checkout_session_id']);
         } catch (RuntimeException $e) {
-            return redirect()->to(site_url('payments/' . $appointment['id']))
-                ->with('error', 'We could not verify the payment yet. Refresh this page in a moment.');
+            return redirect()->to($paymentUrl)
+                ->with('error', 'We could not confirm the payment yet. Refresh this page in a moment.');
         }
 
         if (! $result['paid']) {
-            return redirect()->to(site_url('payments/' . $appointment['id']))
-                ->with('error', 'Payment has not been completed.');
+            return redirect()->to($paymentUrl)
+                ->with('error', 'Payment is still processing or was not completed. Your reservation stays pending until the hold ends.');
         }
 
-        if ($appointment['payment_status'] === 'unpaid') {
-            $this->recordPayment($appointment, $result);
+        try {
+            $outcome = (new ReservationService())->markDepositPaid((int) $appointment['transaction_id'], $result);
+        } catch (RuntimeException $e) {
+            log_message('error', 'Payment reconciliation failed for appointment {id}: {msg}', [
+                'id' => $appointment['id'],
+                'msg' => $e->getMessage(),
+            ]);
+
+            return redirect()->to($paymentUrl)
+                ->with('error', 'We received your payment but could not confirm it automatically. The salon will review it.');
         }
 
-        return redirect()->to(site_url('payments/' . $appointment['id']))
-            ->with('success', 'Deposit received. Your booking is confirmed.');
+        return redirect()->to($paymentUrl)->with(
+            $outcome === 'refund_pending' ? 'error' : 'success',
+            $this->outcomeMessage($outcome)
+        );
     }
 
     /**
@@ -108,7 +166,7 @@ class PaymentController extends BaseController
      */
     private function ownedAppointment(int $appointmentId): array
     {
-        $this->bookings->expireStaleHolds();
+        (new ReservationService())->expireDueHolds();
 
         $appointment = $this->bookings->findOwned($appointmentId, (int) session('user_id'));
 
@@ -119,30 +177,10 @@ class PaymentController extends BaseController
         return $appointment;
     }
 
-    /**
-     * @param array<string, mixed> $appointment
-     * @param array{paid: bool, payment_id: ?string, method: ?string} $result
-     */
-    private function recordPayment(array $appointment, array $result): void
+    private function outcomeMessage(string $outcome): string
     {
-        $db = db_connect();
-        $now = date('Y-m-d H:i:s');
-
-        $db->table('transactions')
-            ->where('id', (int) $appointment['transaction_id'])
-            ->where('payment_status', 'unpaid')
-            ->update([
-                'payment_status' => 'deposit_paid',
-                'paymongo_payment_id' => $result['payment_id'],
-                'payment_method' => $result['method'],
-                'paid_at' => $now,
-                'updated_at' => $now,
-            ]);
-
-        // An expired hold keeps its cancelled status; the deposit is recorded and staff handle it.
-        $db->table('appointments')
-            ->where('id', (int) $appointment['id'])
-            ->where('status', 'pending_payment')
-            ->update(['status' => 'confirmed', 'updated_at' => $now]);
+        return $outcome === 'refund_pending'
+            ? 'Your payment was received after the reservation was released. The slot is not confirmed; the salon will contact you about a refund.'
+            : 'Your deposit has been received. Your appointment is confirmed.';
     }
 }
