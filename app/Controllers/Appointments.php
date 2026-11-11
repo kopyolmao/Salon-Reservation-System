@@ -6,6 +6,8 @@ class Appointments extends BaseController
 {
     public function index()
     {
+        (new \App\Services\BookingService())->expireStaleHolds();
+
         $q = trim((string)($this->request->getGet('q') ?? ''));
         $status = (string)($this->request->getGet('status') ?? '');
 

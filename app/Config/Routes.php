@@ -25,3 +25,8 @@ $routes->get('book', 'Customer\BookingController::index', ['filter' => ['auth', 
 $routes->get('book/confirmation/(:num)', 'Customer\BookingController::confirmation/$1', ['filter' => ['auth', 'role:customer']]);
 $routes->get('book/(:num)', 'Customer\BookingController::show/$1', ['filter' => ['auth', 'role:customer']]);
 $routes->post('book', 'Customer\BookingController::create', ['filter' => ['auth', 'role:customer']]);
+$routes->post('appointments/(:num)/cancel', 'Customer\BookingController::cancel/$1', ['filter' => ['auth', 'role:customer']]);
+
+$routes->get('payments/(:num)', 'Customer\PaymentController::show/$1', ['filter' => ['auth', 'role:customer']]);
+$routes->post('payments/(:num)/checkout', 'Customer\PaymentController::checkout/$1', ['filter' => ['auth', 'role:customer']]);
+$routes->get('payments/(:num)/return', 'Customer\PaymentController::complete/$1', ['filter' => ['auth', 'role:customer']]);

@@ -83,6 +83,17 @@ class BookingController extends BaseController
         return redirect()->to('/book/confirmation/' . $booking['appointment']['id']);
     }
 
+    public function cancel($appointmentId = null)
+    {
+        try {
+            (new BookingService())->cancelOwned((int) $appointmentId, (int) session('user_id'));
+        } catch (RuntimeException $e) {
+            return redirect()->to(site_url('appointments'))->with('error', $e->getMessage());
+        }
+
+        return redirect()->to(site_url('appointments'))->with('success', 'Reservation cancelled.');
+    }
+
     public function confirmation($appointmentId = null)
     {
         $appointment = (new AppointmentModel())

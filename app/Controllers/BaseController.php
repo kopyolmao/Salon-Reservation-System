@@ -39,6 +39,11 @@ abstract class BaseController extends Controller
         // Caution: Do not edit this line.
         parent::initController($request, $response, $logger);
 
+        // Keep authenticated pages out of the browser cache so Back cannot
+        // reopen them after logout.
+        $this->response->setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+        $this->response->setHeader('Pragma', 'no-cache');
+
         // Preload any models, libraries, etc, here.
         // $this->session = service('session');
     }

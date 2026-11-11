@@ -16,7 +16,7 @@ class InitialSystemSeeder extends Seeder
             ['email' => env('seed.adminEmail', 'admin@salon.test'), 'first_name' => 'System', 'last_name' => 'Administrator', 'phone' => '0000000000', 'role' => 'superadmin'],
             ['email' => 'maria@salon.test', 'first_name' => 'Maria', 'last_name' => 'Clara', 'phone' => '09170000001', 'role' => 'stylist'],
             ['email' => 'ana@salon.test', 'first_name' => 'Ana', 'last_name' => 'Reyes', 'phone' => '09170000002', 'role' => 'stylist'],
-            ['email' => 'customer@salon.test', 'first_name' => 'Test', 'last_name' => 'Customer', 'phone' => '09170000003', 'role' => 'customer'],
+            ['email' => 'customer@salon.test', 'first_name' => 'Isabella', 'last_name' => 'Cruz', 'phone' => '09170000003', 'role' => 'customer'],
         ];
 
         foreach ($users as $user) {

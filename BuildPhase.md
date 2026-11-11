@@ -80,7 +80,7 @@ Reference: `C:\Users\Xeno\Downloads\Sky\Salon` (fake demo). Only the visual lang
 - Seeder adds demo data: 2 stylists (`maria@`, `ana@salon.test`), 1 customer (`customer@salon.test`), 5 services, schedules, skills, 2 appointments (`BKDEMO0001` confirmed, `BKDEMO0002` pending)
 - New routes: `/appointments`, `/appointments/{id}/status` (POST), `/services`, `/clients`, `/staff`, `/readme`
 
-Allowed status transitions: `pending_payment -> cancelled`, `confirmed -> in_progress | cancelled`, `in_progress -> completed`. Stylists may only move their own appointments and cannot cancel. Nothing marks a booking paid yet - PayMongo is still Phase 4.
+Allowed status transitions: `pending_payment -> cancelled`, `confirmed -> in_progress | cancelled`, `in_progress -> completed`. Stylists may only move their own appointments and cannot cancel. PayMongo payments were added in the customer-portal phase below.
 
 Appointment list is capped at 50 rows with no pager (query-builder `paginate()` does not exist in CI4 4.7; use the model pager if a pager is needed later).
 
@@ -95,17 +95,25 @@ php spark serve
 
 Verify login: `admin@salon.test` / `ChangeMe123!` -> `/dashboard`.
 
-## Next - Phase 4: PayMongo payments
+## Phase 4 - Customer portal and deposit payments
 
-1. Add `App\Config\PayMongo.php` and `App\Services\PayMongoService`.
-2. Create payment intent for the deposit inside the booking flow; store the intent ID.
-3. Webhook `POST /api/webhooks/paymongo`: verify HMAC-SHA256 signature from the raw body, idempotent handling.
-4. On `payment.paid`: record payment ID, mark transaction `deposit_paid`, confirm appointment.
-5. On `payment.failed`: cancel/release the hold.
-6. Add `php spark bookings:expire-pending` command; release holds older than 15 minutes.
-7. Refund flow for cancellations before the appointment date.
+Implemented:
 
-CSRF is global; add the webhook path to the CSRF `except` list.
+- Customer ownership is enforced server-side. `BookingService::findOwned()` / `cancelOwned()` scope every customer query by `customer_id` from the session; a foreign appointment or payment id returns 404. Customer dashboards, `/appointments`, `/payments/{id}`, checkout and cancel all use it.
+- Customers get their own dashboard (`app/Views/customer/dashboard.php`): greeting, next appointment, outstanding deposits, recent bookings, one Book Appointment action. Staff dashboard is unchanged.
+- Customer navigation is Dashboard, My Bookings, Book Appointment. The topbar shows avatar, name, role and a visible **Log out** button. `BaseController` sends `no-store` headers so Back cannot reopen a logged-out page.
+- `/appointments` serves both roles: customers see no CLIENT column and only state-eligible actions (Pay Deposit when unpaid, Details, Cancel when pending/confirmed and not past).
+- Dedicated payment page `/payments/{id}` shows reference, service, stylist, date/time, total, 20% deposit, deposit due, remaining balance and payment status.
+- PayMongo Checkout Sessions (`App\Services\PayMongoService`) with the secret key from `.env` (`paymongo.secretKey`, `sk_test_...`). Amount is computed server-side from `transactions.deposit_amount`; no amount comes from the browser. An existing session is reused and verified before a new one is created, so duplicate requests cannot double-charge.
+- Payment is confirmed by reading the checkout session back from PayMongo (`verifySession`), never by trusting the success URL. On confirmation the transaction becomes `deposit_paid` and the appointment becomes `confirmed`.
+- 15-minute hold: `BookingService::expireStaleHolds()` marks `pending_payment` rows older than 15 minutes as `cancelled` on read paths (dashboard, appointments, payment). `shortcut:` no scheduler; upgrade to `php spark bookings:expire-pending` when one exists.
+- Migration `2026-11-11-000001_AddCheckoutSessionToTransactions` adds `transactions.paymongo_checkout_session_id`.
+
+Still open:
+
+1. Webhook `POST /api/webhooks/paymongo` with HMAC-SHA256 signature verification and idempotent handling. Needs a public URL; add the path to the CSRF `except` list.
+2. Refund flow for cancellations before the appointment date (currently manual).
+3. Completed payment has only been exercised up to the hosted checkout page; `PaymentController::complete()` needs a real test-card run to verify end to end.
 
 Do not build Gmail yet. Phase 5 is notifications.
 
@@ -117,12 +125,13 @@ Do not build Gmail yet. Phase 5 is notifications.
 
 ## Known issues / risks
 
-- `composer install` failed: packagist connection timeout. No `vendor/` and no `composer.lock`. App still boots and `php spark` works. Run composer when network is available, then commit `composer.lock`.
+- `vendor/` is now installed, but `composer.lock` should be committed and PHPUnit has not been run. The test DB (`database.tests.*`) is still not configured.
+- Online payment needs `paymongo.secretKey` in `.env` (test key starts with `sk_test_`). Without it the payment page explains that online payment is unavailable and the hold still expires after 15 minutes.
 - Local MariaDB is 10.4.32; README targets 10.5+.
 - Default admin password is a placeholder. Change before any deployment.
 - `app.baseURL` is auto-detected from the request in `Config\App::__construct()` (works at `php spark serve` root and in a XAMPP subdirectory). Set `app.baseURL` in `.env` behind a proxy.
 - CSRF is global. Any future API/webhook route must be added to `$globals['before']['csrf']['except']`.
 - `LICENSE` is GPL-3.0 (came from the remote repo); `composer.json` was updated to `GPL-3.0-only`.
 - `welcome_message.php` was deleted; `/` now shows the README.
-- No automated tests have run. PHPUnit is unavailable without `vendor/`; `BookingServiceTest` is unexecuted and the test DB (`database.tests.*`) is not configured.
+- No automated tests have run. `vendor/` exists but PHPUnit is not configured and `BookingServiceTest` is unexecuted.
 - Demo seed data exists only after `php spark db:seed InitialSystemSeeder`; a fresh database shows empty service/staff lists.

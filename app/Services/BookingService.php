@@ -9,6 +9,7 @@ class BookingService
 {
     private const ACTIVE_STATUSES = ['pending_payment', 'confirmed'];
     private const DEPOSIT_PERCENTAGE = 20.00;
+    private const HOLD_MINUTES = 15;
 
     protected $db;
 
@@ -18,6 +19,79 @@ class BookingService
     {
         $this->db = db_connect();
         $this->services = new ServiceModel();
+    }
+
+    /**
+     * Release unpaid holds older than HOLD_MINUTES. Runs on read paths, so the
+     * 15-minute limit is enforced by the backend without a cron job.
+     * shortcut: lazy expiry; move to `php spark bookings:expire-pending` if
+     * a scheduler becomes available.
+     */
+    public function expireStaleHolds(): void
+    {
+        $cutoff = date('Y-m-d H:i:s', time() - self::HOLD_MINUTES * 60);
+
+        $this->db->table('appointments')
+            ->where('status', 'pending_payment')
+            ->where('created_at <', $cutoff)
+            ->update([
+                'status' => 'cancelled',
+                'updated_at' => date('Y-m-d H:i:s'),
+            ]);
+    }
+
+    /**
+     * One appointment owned by the customer, or null. Every customer-facing
+     * lookup goes through here so an id in the URL cannot leak another record.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function findOwned(int $appointmentId, int $customerId): ?array
+    {
+        $row = $this->db->table('appointments')
+            ->select('appointments.*, s.name AS service_name, s.duration_minutes, s.price, st.first_name AS stylist_first, st.last_name AS stylist_last, t.id AS transaction_id, t.total_amount, t.deposit_percentage, t.deposit_amount, t.remaining_balance, t.payment_status, t.paid_at, t.paymongo_checkout_session_id')
+            ->join('services s', 's.id = appointments.service_id', 'left')
+            ->join('users st', 'st.id = appointments.stylist_id', 'left')
+            ->join('transactions t', 't.appointment_id = appointments.id', 'left')
+            ->where('appointments.id', $appointmentId)
+            ->where('appointments.customer_id', $customerId)
+            ->get()
+            ->getRowArray();
+
+        return $row ?: null;
+    }
+
+    /**
+     * Cancel a customer's own reservation. Paid deposits are not refunded
+     * automatically; staff handle them manually.
+     *
+     * @return array<string, mixed>
+     */
+    public function cancelOwned(int $appointmentId, int $customerId): array
+    {
+        $appointment = $this->findOwned($appointmentId, $customerId);
+
+        if (! $appointment) {
+            throw new RuntimeException('Reservation not found.');
+        }
+
+        if (! in_array($appointment['status'], ['pending_payment', 'confirmed'], true)) {
+            throw new RuntimeException('This reservation can no longer be cancelled.');
+        }
+
+        if ($appointment['appointment_date'] < date('Y-m-d')) {
+            throw new RuntimeException('Past reservations cannot be cancelled.');
+        }
+
+        $this->db->table('appointments')
+            ->where('id', $appointmentId)
+            ->where('customer_id', $customerId)
+            ->update([
+                'status' => 'cancelled',
+                'updated_at' => date('Y-m-d H:i:s'),
+            ]);
+
+        return $appointment;
     }
 
     /**

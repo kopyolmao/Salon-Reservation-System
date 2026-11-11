@@ -56,7 +56,7 @@ if (session('errors')) {
                     <a class="nav-item <?= str_starts_with($path, 'appointments') ? 'active' : '' ?>" href="<?= site_url('appointments') ?>"><span>◷</span> <?= $role === 'customer' ? 'My Bookings' : 'Appointments' ?></a>
                 <?php endif ?>
                 <?php if ($role === 'customer'): ?>
-                    <a class="nav-item <?= str_starts_with($path, 'book') ? 'active' : '' ?>" href="<?= site_url('book') ?>"><span>✦</span> Book</a>
+                    <a class="nav-item <?= str_starts_with($path, 'book') ? 'active' : '' ?>" href="<?= site_url('book') ?>"><span>✦</span> Book Appointment</a>
                 <?php endif ?>
                 <?php if ($isWorker): ?>
                     <a class="nav-item <?= str_starts_with($path, 'services') ? 'active' : '' ?>" href="<?= site_url('services') ?>"><span>✦</span> Services</a>
@@ -74,14 +74,6 @@ if (session('errors')) {
                     <p>20% deposit required to confirm a booking.</p>
                 </div>
             </div>
-
-            <div class="salon-status">
-                <span class="status-dot"></span>
-                <div>
-                    <strong>System Online</strong>
-                    <small>Asia/Manila</small>
-                </div>
-            </div>
         </aside>
     <?php endif ?>
 
@@ -92,7 +84,7 @@ if (session('errors')) {
                 <strong>LUMÉ</strong>
             </div>
 
-            <?php if ($loggedIn): ?>
+            <?php if ($loggedIn && $isWorker): ?>
                 <form class="top-search" method="get" action="<?= site_url('appointments') ?>">
                     <span>⌕</span>
                     <input type="text" name="q" placeholder="Search appointments, clients..." value="<?= esc(service('request')->getGet('q') ?? '') ?>">
@@ -103,12 +95,13 @@ if (session('errors')) {
 
             <div class="top-actions">
                 <?php if ($loggedIn): ?>
-                    <div class="profile">
+                    <div class="account">
                         <div class="avatar"><?= esc($initials) ?></div>
-                        <div>
+                        <div class="account-meta">
                             <strong><?= esc($name) ?></strong>
-                            <small><?= esc($roleLabel) ?> <a class="logout-link" href="<?= site_url('logout') ?>">Logout</a></small>
+                            <small><?= esc($roleLabel) ?></small>
                         </div>
+                        <a class="logout-btn" href="<?= site_url('logout') ?>">Log out</a>
                     </div>
                 <?php else: ?>
                     <a class="nav-item" href="<?= site_url('login') ?>">Login</a>
@@ -117,7 +110,7 @@ if (session('errors')) {
             </div>
         </header>
 
-        <div class="page" style="margin-top: 74px;">
+        <div class="page">
             <?= $this->renderSection('content') ?>
         </div>
     </main>

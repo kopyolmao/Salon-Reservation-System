@@ -205,33 +205,11 @@ nav {
   margin-top: 4px;
 }
 
-.salon-status {
-  margin-top: 20px;
-
-  padding: 12px 10px;
-
-  display: flex;
-  gap: 10px;
-  align-items: center;
-}
-
 .status-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
   background: #6e9b75;
-}
-
-.salon-status strong {
-  display: block;
-  font-size: 11px;
-}
-
-.salon-status small {
-  display: block;
-  color: #858078;
-  font-size: 9px;
-  margin-top: 2px;
 }
 
 
@@ -259,10 +237,6 @@ nav {
   z-index: 60;
 
   backdrop-filter: blur(12px);
-}
-
-.main > .page {
-  margin-top: 74px;
 }
 
 .top-search {
@@ -1942,7 +1916,7 @@ button, .primary-btn, .secondary-btn, .light-btn, .text-btn, .action-btn { font-
 @media (max-width: 800px) {
   .menu-toggle { display: inline-flex; }
   .sidebar { display: none; }
-  .sidebar.open { display: flex; position: fixed; z-index: 100; }
+  .sidebar.open { display: flex; position: fixed; z-index: 100; width: 250px; box-shadow: 0 0 40px rgba(0,0,0,.35); }
   .slot-grid { grid-template-columns: repeat(2, 1fr); }
   .detail-grid { grid-template-columns: 1fr; }
   .auth-wrap { min-height: calc(100vh - 124px); }
@@ -3192,4 +3166,39 @@ td {
     border-color: rgba(250, 247, 241, 0.6);
     border-top-color: var(--auth-ivory);
   }
+}
+
+/* ================= ACCOUNT / LOGOUT ================= */
+.account { display: flex; align-items: center; gap: 12px; }
+.account-meta strong { display: block; font-size: 12px; line-height: 1.2; }
+.account-meta small { display: block; font-size: 10px; color: #99918a; margin-top: 2px; }
+.logout-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 38px; padding: 0 16px;
+  border: 1px solid var(--border); border-radius: 9px;
+  background: white; color: #5e554d;
+  font-size: 11px; font-weight: 700; text-decoration: none;
+}
+.logout-btn:hover, .logout-btn:focus-visible { background: var(--black); border-color: var(--black); color: white; }
+
+/* ================= PAYMENT / CUSTOMER DASHBOARD ================= */
+.pay-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 22px; align-items: start; }
+.pay-card { background: white; border: 1px solid var(--border); border-radius: 14px; padding: 26px; box-shadow: var(--shadow); }
+.pay-rows { display: grid; gap: 10px; margin-top: 16px; }
+.pay-row { display: flex; justify-content: space-between; align-items: center; gap: 14px; font-size: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+.pay-row > span:first-child { color: #8d857d; }
+.pay-row.total { border-bottom: none; font-size: 15px; }
+.pay-row.total strong { font-family: "Playfair Display", serif; font-size: 20px; }
+.pay-actions { margin-top: 20px; display: flex; gap: 10px; flex-wrap: wrap; }
+.notice { border: 1px solid #e5c6c3; background: var(--red-light); color: var(--red); border-radius: 10px; padding: 14px 16px; font-size: 11px; line-height: 1.7; margin-bottom: 20px; }
+.notice.info { background: var(--gold-light); border-color: #e2d2b6; color: #7a5f38; }
+.empty-state p { margin: 0 0 4px; }
+
+@media (max-width: 900px) {
+  .pay-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .account-meta { display: none; }
+  .logout-btn { padding: 0 12px; }
+  .pay-card { padding: 20px; }
 }

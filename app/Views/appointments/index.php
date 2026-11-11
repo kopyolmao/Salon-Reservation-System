@@ -3,6 +3,7 @@
 <?= $this->section('content') ?>
 <?php
 $role = session('role');
+$isCustomer = $role === 'customer';
 $isStaff = in_array($role, ['superadmin', 'manager', 'receptionist'], true);
 $isStylist = $role === 'stylist';
 $statusClass = [
@@ -34,15 +35,16 @@ $paymentLabel = [
 ?>
 <div class="page-heading">
     <div>
-        <span class="eyebrow">MANAGEMENT</span>
-        <h1><?= $role === 'customer' ? 'My Bookings' : 'Appointments' ?></h1>
-        <p><?= $role === 'customer' ? 'Your reservations and payment status.' : 'Manage reservations, payments and attendance.' ?></p>
+        <span class="eyebrow"><?= $isCustomer ? 'MY BOOKINGS' : 'MANAGEMENT' ?></span>
+        <h1><?= $isCustomer ? 'My Bookings' : 'Appointments' ?></h1>
+        <p><?= $isCustomer ? 'Your reservations, payments and status.' : 'Manage reservations, payments and attendance.' ?></p>
     </div>
-    <?php if ($role === 'customer'): ?>
-        <a class="primary-btn" href="<?= site_url('book') ?>">+ New Booking</a>
+    <?php if ($isCustomer): ?>
+        <a class="primary-btn" href="<?= site_url('book') ?>">+ Book Appointment</a>
     <?php endif ?>
 </div>
 
+<?php if (! $isCustomer): ?>
 <div class="info-banner">
     <div class="info-symbol">i</div>
     <div>
@@ -50,6 +52,7 @@ $paymentLabel = [
         <p>A 20% deposit confirms a booking. Staff can check in confirmed clients, complete in-progress services, or cancel unpaid holds.</p>
     </div>
 </div>
+<?php endif ?>
 
 <div class="table-panel">
     <div class="table-toolbar">
@@ -74,7 +77,7 @@ $paymentLabel = [
         <table>
             <thead>
                 <tr>
-                    <th>CLIENT</th>
+                    <?php if (! $isCustomer): ?><th>CLIENT</th><?php endif ?>
                     <th>SERVICE</th>
                     <th>STAFF</th>
                     <th>DATE & TIME</th>
@@ -85,10 +88,11 @@ $paymentLabel = [
             </thead>
             <tbody>
                 <?php if ($appointments === []): ?>
-                    <tr><td colspan="7"><div class="empty-state">No appointments found.</div></td></tr>
+                    <tr><td colspan="<?= $isCustomer ? 6 : 7 ?>"><div class="empty-state"><?= $isCustomer ? "You don't have any reservations yet." : 'No appointments found.' ?></div></td></tr>
                 <?php endif ?>
                 <?php foreach ($appointments as $appointment): ?>
                     <tr>
+                        <?php if (! $isCustomer): ?>
                         <td>
                             <div class="client-cell">
                                 <div class="client-avatar"><?= esc(strtoupper(substr($appointment['customer_first'], 0, 1) . substr($appointment['customer_last'], 0, 1))) ?></div>
@@ -98,6 +102,7 @@ $paymentLabel = [
                                 </div>
                             </div>
                         </td>
+                        <?php endif ?>
                         <td><?= esc($appointment['service_name']) ?></td>
                         <td><?= esc($appointment['stylist_first'] . ' ' . $appointment['stylist_last']) ?></td>
                         <td>
@@ -116,29 +121,40 @@ $paymentLabel = [
                         </td>
                         <td>
                             <div class="action-buttons">
-                                <?php if (($isStaff || $isStylist) && $appointment['status'] === 'confirmed'): ?>
-                                    <form class="action-form" method="post" action="<?= site_url('appointments/' . $appointment['id'] . '/status') ?>">
-                                        <?= csrf_field() ?>
-                                        <input type="hidden" name="status" value="in_progress">
-                                        <button class="action-btn check" type="submit">Check in</button>
-                                    </form>
-                                <?php endif ?>
-                                <?php if (($isStaff || $isStylist) && $appointment['status'] === 'in_progress'): ?>
-                                    <form class="action-form" method="post" action="<?= site_url('appointments/' . $appointment['id'] . '/status') ?>">
-                                        <?= csrf_field() ?>
-                                        <input type="hidden" name="status" value="completed">
-                                        <button class="action-btn complete" type="submit">Complete</button>
-                                    </form>
-                                <?php endif ?>
-                                <?php if ($isStaff && in_array($appointment['status'], ['pending_payment', 'confirmed'], true)): ?>
-                                    <form class="action-form" method="post" action="<?= site_url('appointments/' . $appointment['id'] . '/status') ?>">
-                                        <?= csrf_field() ?>
-                                        <input type="hidden" name="status" value="cancelled">
-                                        <button class="action-btn cancel" type="submit">Cancel</button>
-                                    </form>
-                                <?php endif ?>
-                                <?php if (! $isStaff && ! $isStylist): ?>
-                                    <span class="row-muted">—</span>
+                                <?php if ($isCustomer): ?>
+                                    <?php if ($appointment['status'] === 'pending_payment' && ($appointment['payment_status'] ?? 'unpaid') === 'unpaid'): ?>
+                                        <a class="action-btn check" href="<?= site_url('payments/' . $appointment['id']) ?>">Pay deposit</a>
+                                    <?php else: ?>
+                                        <a class="action-btn" href="<?= site_url('payments/' . $appointment['id']) ?>">Details</a>
+                                    <?php endif ?>
+                                    <?php if (in_array($appointment['status'], ['pending_payment', 'confirmed'], true) && $appointment['appointment_date'] >= date('Y-m-d')): ?>
+                                        <form class="action-form" method="post" action="<?= site_url('appointments/' . $appointment['id'] . '/cancel') ?>" onsubmit="return confirm('Cancel this reservation?')">
+                                            <?= csrf_field() ?>
+                                            <button class="action-btn cancel" type="submit">Cancel</button>
+                                        </form>
+                                    <?php endif ?>
+                                <?php else: ?>
+                                    <?php if (($isStaff || $isStylist) && $appointment['status'] === 'confirmed'): ?>
+                                        <form class="action-form" method="post" action="<?= site_url('appointments/' . $appointment['id'] . '/status') ?>">
+                                            <?= csrf_field() ?>
+                                            <input type="hidden" name="status" value="in_progress">
+                                            <button class="action-btn check" type="submit">Check in</button>
+                                        </form>
+                                    <?php endif ?>
+                                    <?php if (($isStaff || $isStylist) && $appointment['status'] === 'in_progress'): ?>
+                                        <form class="action-form" method="post" action="<?= site_url('appointments/' . $appointment['id'] . '/status') ?>">
+                                            <?= csrf_field() ?>
+                                            <input type="hidden" name="status" value="completed">
+                                            <button class="action-btn complete" type="submit">Complete</button>
+                                        </form>
+                                    <?php endif ?>
+                                    <?php if ($isStaff && in_array($appointment['status'], ['pending_payment', 'confirmed'], true)): ?>
+                                        <form class="action-form" method="post" action="<?= site_url('appointments/' . $appointment['id'] . '/status') ?>">
+                                            <?= csrf_field() ?>
+                                            <input type="hidden" name="status" value="cancelled">
+                                            <button class="action-btn cancel" type="submit">Cancel</button>
+                                        </form>
+                                    <?php endif ?>
                                 <?php endif ?>
                             </div>
                         </td>
