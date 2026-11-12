@@ -3,8 +3,9 @@
 <?= $this->section('content') ?>
 <?php
 $paymentStatus = $transaction['payment_status'] ?? 'unpaid';
-$paid = in_array($paymentStatus, ['deposit_paid', 'fully_paid'], true);
 $expired = $appointment['status'] === 'expired';
+$cancelled = $appointment['status'] === 'cancelled';
+$paid = in_array($paymentStatus, ['deposit_paid', 'fully_paid'], true) && ! $expired && ! $cancelled;
 $statusLabel = [
     'pending_payment' => 'Pending Payment',
     'confirmed' => 'Confirmed',
@@ -13,51 +14,107 @@ $statusLabel = [
     'cancelled' => 'Cancelled',
     'expired' => 'Expired',
 ][$appointment['status']] ?? $appointment['status'];
+$statusClass = [
+    'pending_payment' => 'pending',
+    'confirmed' => 'confirmed',
+    'in_progress' => 'checked',
+    'completed' => 'completed',
+    'cancelled' => 'cancelled',
+    'expired' => 'expired',
+][$appointment['status']] ?? 'cancelled';
 ?>
-<div class="page-heading" style="margin-bottom: 24px;">
+<div class="page-heading">
     <div>
         <span class="eyebrow">CONFIRMATION</span>
         <h1><?= $paid ? 'Appointment confirmed' : 'Reservation received' ?></h1>
         <p>Booking <?= esc($appointment['reference_number']) ?></p>
     </div>
+    <a class="secondary-btn" href="<?= site_url('appointments') ?>"><?= icon('calendar') ?> My bookings</a>
 </div>
 
-<div class="panel form-panel" style="max-width: 600px; margin: 0 auto;">
-    <div class="receipt" style="background: white; border: 1px solid var(--border); border-radius: 15px; padding: 24px; margin-bottom: 24px;">
-        <div class="receipt-row"><span>Booking ID</span><strong><?= esc($appointment['reference_number']) ?></strong></div>
-        <div class="receipt-row"><span>Service</span><strong><?= esc($service['name'] ?? '') ?></strong></div>
-        <div class="receipt-row"><span>Stylist</span><strong><?= esc(trim(($stylist['first_name'] ?? '') . ' ' . ($stylist['last_name'] ?? ''))) ?></strong></div>
-        <div class="receipt-row"><span>Date</span><strong><?= esc(date('M j, Y', strtotime($appointment['appointment_date']))) ?></strong></div>
-        <div class="receipt-row"><span>Time</span><strong><?= esc(substr($appointment['start_time'], 0, 5)) ?> – <?= esc(substr($appointment['end_time'], 0, 5)) ?></strong></div>
-        <?php if ($transaction): ?>
-            <div class="receipt-row total"><span>Total</span><strong>₱<?= esc(number_format((float) $transaction['total_amount'], 2)) ?></strong></div>
-            <div class="receipt-row"><span>Required deposit (<?= esc((float) $transaction['deposit_percentage']) ?>%)</span><strong>₱<?= esc(number_format((float) $transaction['deposit_amount'], 2)) ?></strong></div>
-            <div class="receipt-row remaining"><span>Remaining balance</span><strong>₱<?= esc(number_format((float) $transaction['remaining_balance'], 2)) ?></strong></div>
+<div class="confirm-layout">
+    <article class="ticket-card">
+        <header class="ticket-card-head">
+            <span class="brand-mark small" aria-hidden="true">L</span>
+            <div>
+                <strong>LUMÉ Beauty Studio</strong>
+                <span>Reservation summary</span>
+            </div>
+            <span class="status <?= esc($statusClass) ?>"><?= esc($statusLabel) ?></span>
+        </header>
+
+        <div class="ticket-card-body">
+            <div class="receipt-row"><span>Booking ID</span><strong><?= esc($appointment['reference_number']) ?></strong></div>
+            <div class="receipt-row"><span>Service</span><strong><?= esc($service['name'] ?? '') ?></strong></div>
+            <div class="receipt-row"><span>Stylist</span><strong><?= esc(trim(($stylist['first_name'] ?? '') . ' ' . ($stylist['last_name'] ?? ''))) ?></strong></div>
+            <div class="receipt-row"><span>Date</span><strong><?= esc(date('l, M j, Y', strtotime($appointment['appointment_date']))) ?></strong></div>
+            <div class="receipt-row"><span>Time</span><strong><?= esc(substr($appointment['start_time'], 0, 5)) ?> – <?= esc(substr($appointment['end_time'], 0, 5)) ?></strong></div>
+
+            <?php if ($transaction): ?>
+                <div class="ticket-divider" aria-hidden="true"></div>
+                <div class="receipt-row"><span>Total</span><strong>₱<?= esc(number_format((float) $transaction['total_amount'], 2)) ?></strong></div>
+                <div class="receipt-row"><span>Required deposit (<?= esc((float) $transaction['deposit_percentage']) ?>%)</span><strong>₱<?= esc(number_format((float) $transaction['deposit_amount'], 2)) ?></strong></div>
+                <div class="receipt-row total"><span>Remaining balance</span><strong>₱<?= esc(number_format((float) $transaction['remaining_balance'], 2)) ?></strong></div>
+            <?php endif ?>
+        </div>
+
+        <footer class="ticket-card-foot">
+            <span><?= icon('pin') ?> Cebu · By appointment</span>
+            <span>20% deposit policy</span>
+        </footer>
+    </article>
+
+    <aside class="stack">
+        <?php if ($paid): ?>
+            <div class="notice success">
+                <?= icon('check') ?>
+                <div>
+                    <strong>Your deposit has been received.</strong>
+                    <p>Your appointment is confirmed. The payment deadline no longer applies.</p>
+                </div>
+            </div>
+        <?php elseif ($expired): ?>
+            <div class="notice">
+                <?= icon('alert') ?>
+                <div>
+                    <strong>This reservation expired.</strong>
+                    <p>The payment deadline passed, so the slot was released. Book a new appointment to reserve another time.</p>
+                </div>
+            </div>
+        <?php elseif ($cancelled): ?>
+            <div class="notice">
+                <?= icon('alert') ?>
+                <div>
+                    <strong>This reservation was cancelled.</strong>
+                    <p>Book a new appointment whenever you are ready.</p>
+                </div>
+            </div>
+        <?php elseif ($appointment['status'] === 'pending_payment'): ?>
+            <div class="notice info">
+                <?= icon('clock') ?>
+                <div>
+                    <strong>Your slot is not confirmed yet.</strong>
+                    <p>
+                        Pay the deposit before
+                        <strong><?= esc($appointment['payment_expires_at'] ? date('g:i A', strtotime($appointment['payment_expires_at'])) : 'the payment deadline') ?></strong>
+                        to keep this time. If the deposit is not received by then, the reservation expires.
+                    </p>
+                </div>
+            </div>
         <?php endif ?>
-    </div>
 
-    <div class="status-indicator" style="margin-bottom: 20px; padding: 12px; border-radius: 10px; background: #faf8f4; border: 1px solid var(--border);">
-        <strong>Status:</strong> <span><?= esc($statusLabel) ?></span>
-    </div>
+        <div class="panel">
+            <span class="eyebrow">NEXT</span>
+            <h3><?= $paid ? 'See you at the studio' : 'Complete your deposit' ?></h3>
+            <p class="row-muted"><?= $paid ? 'Arrive a few minutes early. The balance is settled in studio after your service.' : 'Payment is handled by PayMongo. Once verified, your appointment moves to confirmed automatically.' ?></p>
 
-    <?php if ($paid): ?>
-        <p style="color: #4c7658; font-size: 10px; margin-bottom: 16px;">Your deposit has been received. Your appointment is confirmed.</p>
-    <?php elseif ($expired): ?>
-        <p style="color: #a95d59; font-size: 10px; margin-bottom: 16px;">The payment deadline passed, so this reservation expired and the slot was released. Book a new appointment to reserve another time.</p>
-    <?php elseif ($appointment['status'] === 'pending_payment'): ?>
-        <p style="color: #7f6e5a; font-size: 10px; margin-bottom: 16px;">
-            Your reservation is created but not yet confirmed. Pay the deposit before
-            <strong><?= esc($appointment['payment_expires_at'] ? date('g:i A', strtotime($appointment['payment_expires_at'])) : 'the payment deadline') ?></strong>
-            to keep this slot. If the deposit is not received by then, the reservation expires.
-        </p>
-    <?php endif ?>
-
-    <div style="display:flex; gap:10px; flex-wrap:wrap;">
-        <?php if ($appointment['status'] === 'pending_payment'): ?>
-            <a class="primary-btn" href="<?= site_url('payments/' . $appointment['id']) ?>">Pay Deposit</a>
-        <?php endif ?>
-        <a class="secondary-btn" href="<?= site_url('appointments') ?>">View my bookings</a>
-    </div>
+            <div class="pay-actions">
+                <?php if ($appointment['status'] === 'pending_payment'): ?>
+                    <a class="primary-btn" href="<?= site_url('payments/' . $appointment['id']) ?>">Pay deposit</a>
+                <?php endif ?>
+                <a class="secondary-btn" href="<?= site_url('appointments') ?>">View my bookings</a>
+            </div>
+        </div>
+    </aside>
 </div>
-
 <?= $this->endSection() ?>

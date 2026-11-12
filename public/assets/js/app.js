@@ -6,8 +6,30 @@
 
     var toggle = document.getElementById('menuToggle');
     var sidebar = document.getElementById('sidebar');
+    var scrim = document.getElementById('sidebarScrim');
     if (toggle && sidebar) {
-        toggle.addEventListener('click', function () { sidebar.classList.toggle('open'); });
+        var setDrawer = function (open) {
+            sidebar.classList.toggle('open', open);
+            toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+            toggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+            if (scrim) {
+                scrim.classList.toggle('show', open);
+            }
+        };
+
+        toggle.addEventListener('click', function () {
+            setDrawer(!sidebar.classList.contains('open'));
+        });
+
+        if (scrim) {
+            scrim.addEventListener('click', function () { setDrawer(false); });
+        }
+
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape') {
+                setDrawer(false);
+            }
+        });
     }
 
     var filter = document.getElementById('statusFilter');

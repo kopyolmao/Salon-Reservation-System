@@ -40,81 +40,128 @@ $paymentLabel = [
 <div class="page-heading">
     <div>
         <span class="eyebrow">DEPOSIT PAYMENT</span>
-        <h1><?= $paid ? 'Deposit paid' : ($expired ? 'Reservation expired' : ($cancelled ? 'Reservation cancelled' : 'Pay your deposit')) ?></h1>
+        <h1><?= $cancelled ? 'Reservation cancelled' : ($expired ? 'Reservation expired' : ($paid ? 'Deposit paid' : 'Pay your deposit')) ?></h1>
         <p>Booking <?= esc($appointment['reference_number']) ?></p>
     </div>
-    <a class="secondary-btn" href="<?= site_url('appointments') ?>">&larr; My Bookings</a>
+    <a class="secondary-btn" href="<?= site_url('appointments') ?>"><?= icon('arrow-left') ?> My bookings</a>
 </div>
 
-<?php if ($paid): ?>
-    <div class="notice info">Your deposit has been received. Your appointment is confirmed.</div>
-<?php elseif ($refundPending): ?>
-    <div class="notice">Your payment was received after this reservation was released. The slot is not confirmed. The salon will contact you to arrange a refund or a new time.</div>
-<?php elseif ($expired): ?>
-    <div class="notice">This reservation expired because the deposit was not received before the payment deadline. The slot has been released. Book a new appointment to reserve another time.</div>
-<?php elseif ($cancelled): ?>
-    <div class="notice">This reservation is no longer active, so it cannot be paid. Book a new appointment to reserve another slot.</div>
-<?php elseif (! $paymongoReady): ?>
+<?php if ($refundPending): ?>
     <div class="notice">
-        Online card and e-wallet payment is not available yet.
-        <?php if ($deadline): ?>Your slot is held until <strong><?= esc(date('g:i A', strtotime($deadline))) ?></strong>, after which the reservation expires.<?php endif ?>
-        Contact the salon to pay the deposit and confirm your booking.
+        <?= icon('alert') ?>
+        <div>
+            <strong>This payment needs review.</strong>
+            <p>It arrived after the reservation was released. The slot is not confirmed; the salon will contact you about a refund or a new time.</p>
+        </div>
+    </div>
+<?php elseif ($expired): ?>
+    <div class="notice">
+        <?= icon('alert') ?>
+        <div>
+            <strong>This reservation expired.</strong>
+            <p>The deposit was not received before the deadline, so the slot was released. Book a new appointment to reserve another time.</p>
+        </div>
+    </div>
+<?php elseif ($cancelled): ?>
+    <div class="notice">
+        <?= icon('alert') ?>
+        <div>
+            <strong>This reservation is no longer active.</strong>
+            <p>It cannot be paid. Book a new appointment to reserve another slot.</p>
+        </div>
+    </div>
+<?php elseif ($paid): ?>
+    <div class="notice success">
+        <?= icon('check') ?>
+        <div>
+            <strong>Your deposit has been received.</strong>
+            <p>Your appointment is confirmed. The payment deadline no longer applies.</p>
+        </div>
+    </div>
+<?php elseif (! $paymongoReady): ?>
+    <div class="notice info">
+        <?= icon('info') ?>
+        <div>
+            <strong>Online payment is not available yet.</strong>
+            <p>
+                <?php if ($deadline): ?>Your slot is held until <strong><?= esc(date('g:i A', strtotime($deadline))) ?></strong>, after which the reservation expires.<?php endif ?>
+                Contact the salon to pay the deposit and confirm your booking.
+            </p>
+        </div>
     </div>
 <?php elseif ($pending): ?>
     <div class="notice info">
-        <?php if ($deadline): ?>
-            Your slot is held until <strong><?= esc(date('g:i A', strtotime($deadline))) ?></strong>. Pay the deposit before then to confirm.
-        <?php else: ?>
-            Pay the deposit to confirm this reservation.
-        <?php endif ?>
-        <?php if ($paymentStatus === 'payment_failed'): ?> Your last attempt did not complete; you can try again.<?php endif ?>
+        <?= icon('clock') ?>
+        <div>
+            <strong>Your slot is held, not confirmed.</strong>
+            <p>
+                <?php if ($deadline): ?>
+                    Pay before <strong><?= esc(date('M j, g:i A', strtotime($deadline))) ?></strong> to keep this time.
+                <?php else: ?>
+                    Pay the deposit to confirm this reservation.
+                <?php endif ?>
+                <?php if ($paymentStatus === 'payment_failed'): ?> Your last attempt did not complete; you can try again.<?php endif ?>
+            </p>
+        </div>
     </div>
 <?php endif ?>
 
-<div class="pay-grid">
-    <div class="pay-card">
-        <span class="eyebrow">RESERVATION</span>
-        <h3 style="margin:8px 0 4px;"><?= esc($appointment['service_name']) ?></h3>
+<div class="payment-layout">
+    <article class="receipt-card">
+        <header class="receipt-card-head">
+            <span class="eyebrow">RESERVATION</span>
+            <span class="status <?= esc($statusClass) ?>"><?= esc($statusLabel) ?></span>
+        </header>
+
+        <h3><?= esc($appointment['service_name']) ?></h3>
         <p class="row-muted">with <?= esc($appointment['stylist_first'] . ' ' . $appointment['stylist_last']) ?></p>
 
-        <div class="pay-rows">
-            <div class="pay-row"><span>Date</span><strong><?= esc(date('l, M j, Y', strtotime($appointment['appointment_date']))) ?></strong></div>
-            <div class="pay-row"><span>Time</span><strong><?= esc(substr($appointment['start_time'], 0, 5)) ?> – <?= esc(substr($appointment['end_time'], 0, 5)) ?></strong></div>
-            <div class="pay-row"><span>Duration</span><strong><?= esc($appointment['duration_minutes']) ?> min</strong></div>
-            <div class="pay-row"><span>Booking status</span><span class="status <?= esc($statusClass) ?>"><?= esc($statusLabel) ?></span></div>
-            <div class="pay-row"><span>Payment status</span><strong><?= esc($paymentLabel) ?></strong></div>
+        <div class="receipt-rows">
+            <div class="receipt-row"><span>Date</span><strong><?= esc(date('l, M j, Y', strtotime($appointment['appointment_date']))) ?></strong></div>
+            <div class="receipt-row"><span>Time</span><strong><?= esc(substr($appointment['start_time'], 0, 5)) ?> – <?= esc(substr($appointment['end_time'], 0, 5)) ?></strong></div>
+            <div class="receipt-row"><span>Duration</span><strong><?= esc($appointment['duration_minutes']) ?> min</strong></div>
+            <div class="receipt-row"><span>Payment status</span><strong><?= esc($paymentLabel) ?></strong></div>
             <?php if ($pending && $deadline): ?>
-                <div class="pay-row"><span>Pay before</span><strong><?= esc(date('M j, g:i A', strtotime($deadline))) ?></strong></div>
+                <div class="receipt-row"><span>Pay before</span><strong><?= esc(date('M j, g:i A', strtotime($deadline))) ?></strong></div>
             <?php endif ?>
         </div>
-    </div>
+    </article>
 
-    <div class="pay-card">
+    <aside class="summary-card">
         <span class="eyebrow">AMOUNT DUE</span>
 
-        <div class="pay-rows">
-            <div class="pay-row"><span>Service total</span><strong>₱<?= esc(number_format((float) $appointment['total_amount'], 2)) ?></strong></div>
-            <div class="pay-row"><span>Required deposit (<?= esc((float) $appointment['deposit_percentage']) ?>%)</span><strong>₱<?= esc(number_format((float) $appointment['deposit_amount'], 2)) ?></strong></div>
-            <div class="pay-row"><span>Remaining balance</span><strong>₱<?= esc(number_format((float) $appointment['remaining_balance'], 2)) ?></strong></div>
-            <div class="pay-row total"><span><?= $paid ? 'Paid' : 'Deposit due now' ?></span><strong>₱<?= esc(number_format((float) $appointment['deposit_amount'], 2)) ?></strong></div>
+        <div class="summary-rows">
+            <div><span>Service total</span><strong>₱<?= esc(number_format((float) $appointment['total_amount'], 2)) ?></strong></div>
+            <div><span>Required deposit (<?= esc((float) $appointment['deposit_percentage']) ?>%)</span><strong>₱<?= esc(number_format((float) $appointment['deposit_amount'], 2)) ?></strong></div>
+            <div><span>Remaining balance</span><strong>₱<?= esc(number_format((float) $appointment['remaining_balance'], 2)) ?></strong></div>
+        </div>
+
+        <div class="summary-total">
+            <span><?= $paid || $refundPending ? 'Deposit received' : (($expired || $cancelled) ? 'No payment due' : 'Deposit due now') ?></span>
+            <strong>₱<?= esc(number_format((float) $appointment['deposit_amount'], 2)) ?></strong>
         </div>
 
         <div class="pay-actions">
             <?php if ($pending && $paymongoReady): ?>
                 <form method="post" action="<?= site_url('payments/' . $appointment['id'] . '/checkout') ?>">
                     <?= csrf_field() ?>
-                    <button class="primary-btn" type="submit">Pay Deposit</button>
+                    <button class="primary-btn full-btn" type="submit">
+                        <?= icon('lock') ?>
+                        Pay deposit with PayMongo
+                    </button>
                 </form>
             <?php elseif ($paid): ?>
-                <a class="primary-btn" href="<?= site_url('appointments') ?>">View My Bookings</a>
+                <a class="primary-btn full-btn" href="<?= site_url('appointments') ?>">View my bookings</a>
             <?php elseif ($expired || $cancelled): ?>
-                <a class="primary-btn" href="<?= site_url('book') ?>">Book a new appointment</a>
+                <a class="primary-btn full-btn" href="<?= site_url('book') ?>">Book a new appointment</a>
             <?php endif ?>
         </div>
 
         <?php if ($paid && $appointment['paid_at']): ?>
-            <p class="row-muted" style="margin-top:14px;">Paid on <?= esc(date('M j, Y g:i A', strtotime($appointment['paid_at']))) ?>.</p>
+            <p class="summary-note"><?= icon('check') ?> Paid on <?= esc(date('M j, Y g:i A', strtotime($appointment['paid_at']))) ?>.</p>
+        <?php elseif ($pending): ?>
+            <p class="summary-note"><?= icon('lock') ?> Card and e-wallet payments are processed by PayMongo. The salon never sees your payment details.</p>
         <?php endif ?>
-    </div>
+    </aside>
 </div>
 <?= $this->endSection() ?>

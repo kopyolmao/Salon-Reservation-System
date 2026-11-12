@@ -25,99 +25,136 @@ if (session('errors')) {
     $flash = implode(' ', session('errors'));
     $flashType = 'error';
 }
+$nav = [];
+
+if ($loggedIn) {
+    $nav[] = ['dashboard', 'dashboard', 'Dashboard'];
+
+    if ($isWorker || $role === 'customer') {
+        $nav[] = ['appointments', 'calendar', $role === 'customer' ? 'My Bookings' : 'Appointments'];
+    }
+
+    if ($role === 'customer') {
+        $nav[] = ['book', 'plus', 'Book Appointment'];
+    }
+
+    if ($isWorker) {
+        $nav[] = ['services', 'scissors', 'Services'];
+    }
+
+    if ($isStaff) {
+        $nav[] = ['clients', 'users', 'Clients'];
+        $nav[] = ['staff', 'team', 'Staff'];
+    }
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#241c14">
     <title><?= esc($title ?? 'LUMÉ Beauty Studio') ?></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="<?= base_url('assets/css/app.css') ?>">
 </head>
-<body>
+<body class="app-body">
 <div class="app <?= $loggedIn ? '' : 'guest' ?>">
 
     <?php if ($loggedIn): ?>
-        <aside class="sidebar" id="sidebar">
-            <div class="brand">
-                <div class="brand-mark">L</div>
-                <div>
-                    <h2>LUMÉ</h2>
-                    <span>BEAUTY STUDIO</span>
-                </div>
-            </div>
+        <div class="sidebar-scrim" id="sidebarScrim"></div>
 
-            <nav>
-                <a class="nav-item <?= $path === 'dashboard' ? 'active' : '' ?>" href="<?= site_url('dashboard') ?>"><span>⌂</span> Dashboard</a>
-                <?php if ($isWorker || $role === 'customer'): ?>
-                    <a class="nav-item <?= str_starts_with($path, 'appointments') ? 'active' : '' ?>" href="<?= site_url('appointments') ?>"><span>◷</span> <?= $role === 'customer' ? 'My Bookings' : 'Appointments' ?></a>
-                <?php endif ?>
-                <?php if ($role === 'customer'): ?>
-                    <a class="nav-item <?= str_starts_with($path, 'book') ? 'active' : '' ?>" href="<?= site_url('book') ?>"><span>✦</span> Book Appointment</a>
-                <?php endif ?>
-                <?php if ($isWorker): ?>
-                    <a class="nav-item <?= str_starts_with($path, 'services') ? 'active' : '' ?>" href="<?= site_url('services') ?>"><span>✦</span> Services</a>
-                <?php endif ?>
-                <?php if ($isStaff): ?>
-                    <a class="nav-item <?= str_starts_with($path, 'clients') ? 'active' : '' ?>" href="<?= site_url('clients') ?>"><span>♙</span> Clients</a>
-                    <a class="nav-item <?= str_starts_with($path, 'staff') ? 'active' : '' ?>" href="<?= site_url('staff') ?>"><span>♧</span> Staff</a>
-                <?php endif ?>
+        <aside class="sidebar" id="sidebar">
+            <a class="brand" href="<?= site_url('dashboard') ?>" aria-label="LUMÉ dashboard">
+                <span class="brand-mark" aria-hidden="true">L</span>
+                <span class="brand-words">
+                    <strong>LUMÉ</strong>
+                    <span>BEAUTY STUDIO</span>
+                </span>
+            </a>
+
+            <nav class="side-nav" aria-label="Main navigation">
+                <span class="nav-label">Workspace</span>
+                <?php foreach ($nav as [$route, $icon, $label]): ?>
+                    <?php
+                    $active = $route === 'dashboard'
+                        ? $path === 'dashboard'
+                        : str_starts_with($path, $route);
+                    ?>
+                    <a class="nav-item <?= $active ? 'active' : '' ?>" href="<?= site_url($route) ?>" <?= $active ? 'aria-current="page"' : '' ?>>
+                        <?= icon($icon) ?>
+                        <span><?= esc($label) ?></span>
+                        <?= icon('chevron-right', 'nav-chevron') ?>
+                    </a>
+                <?php endforeach ?>
             </nav>
 
-            <div class="policy-card">
-                <div class="policy-icon">20%</div>
-                <div>
-                    <strong>Deposit Policy</strong>
-                    <p>20% deposit required to confirm a booking.</p>
+            <div class="sidebar-foot">
+                <div class="policy-card">
+                    <span class="policy-badge">20%</span>
+                    <div>
+                        <strong>Deposit policy</strong>
+                        <p>A 20% deposit confirms every reservation.</p>
+                    </div>
                 </div>
+                <p class="sidebar-note">Cebu · By appointment only</p>
             </div>
         </aside>
     <?php endif ?>
 
-    <main class="main">
-        <header class="topbar" style="top: 0; z-index: 50;">
-            <div class="mobile-brand">
-                <button class="menu-toggle" id="menuToggle" type="button" aria-label="Menu">☰</button>
-                <strong>LUMÉ</strong>
+    <div class="shell">
+        <header class="topbar">
+            <div class="topbar-left">
+                <?php if ($loggedIn): ?>
+                    <button class="icon-btn menu-toggle" id="menuToggle" type="button" aria-label="Open menu" aria-controls="sidebar" aria-expanded="false">
+                        <?= icon('menu', 'icon-menu') ?>
+                        <?= icon('close', 'icon-close') ?>
+                    </button>
+                <?php endif ?>
+
+                <?php if ($loggedIn && $isWorker): ?>
+                    <form class="top-search" method="get" action="<?= site_url('appointments') ?>" role="search">
+                        <?= icon('search') ?>
+                        <input type="search" name="q" placeholder="Search appointments or clients" aria-label="Search appointments or clients" value="<?= esc(service('request')->getGet('q') ?? '') ?>">
+                    </form>
+                <?php else: ?>
+                    <span class="topbar-wordmark"><?= $loggedIn ? 'By appointment' : 'LUMÉ Beauty Studio' ?></span>
+                <?php endif ?>
             </div>
 
-            <?php if ($loggedIn && $isWorker): ?>
-                <form class="top-search" method="get" action="<?= site_url('appointments') ?>">
-                    <span>⌕</span>
-                    <input type="text" name="q" placeholder="Search appointments, clients..." value="<?= esc(service('request')->getGet('q') ?? '') ?>">
-                </form>
-            <?php else: ?>
-                <div class="top-search"></div>
-            <?php endif ?>
-
-            <div class="top-actions">
+            <div class="topbar-actions">
                 <?php if ($loggedIn): ?>
                     <div class="account">
-                        <div class="avatar"><?= esc($initials) ?></div>
-                        <div class="account-meta">
+                        <span class="avatar" aria-hidden="true"><?= esc($initials) ?></span>
+                        <span class="account-meta">
                             <strong><?= esc($name) ?></strong>
                             <small><?= esc($roleLabel) ?></small>
-                        </div>
-                        <a class="logout-btn" href="<?= site_url('logout') ?>">Log out</a>
+                        </span>
+                        <a class="logout-btn" href="<?= site_url('logout') ?>" aria-label="Log out">
+                            <?= icon('logout') ?>
+                            <span>Log out</span>
+                        </a>
                     </div>
                 <?php else: ?>
-                    <a class="nav-item" href="<?= site_url('login') ?>">Login</a>
-                    <a class="nav-item" href="<?= site_url('register') ?>">Register</a>
+                    <a class="text-btn" href="<?= site_url('login') ?>">Log in</a>
+                    <a class="primary-btn" href="<?= site_url('register') ?>">Create account</a>
                 <?php endif ?>
             </div>
         </header>
 
-        <div class="page">
+        <main class="page">
             <?= $this->renderSection('content') ?>
-        </div>
-    </main>
+        </main>
+    </div>
 </div>
 
 <?php if ($flash): ?>
-    <div id="toast" class="toast show"><?= esc($flash) ?></div>
+    <div id="toast" class="toast show <?= $flashType === 'error' ? 'is-error' : '' ?>" role="status">
+        <?= icon($flashType === 'error' ? 'alert' : 'check') ?>
+        <span><?= esc($flash) ?></span>
+    </div>
 <?php endif ?>
 <script src="<?= base_url('assets/js/app.js') ?>"></script>
 </body>
