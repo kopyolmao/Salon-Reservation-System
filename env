@@ -49,6 +49,22 @@
 # paymongo.secretKey = sk_test_...
 # paymongo.webhookSecret = whsec_...
 
+#--------------------------------------------------------------------
+# EMAIL (verification codes)
+#--------------------------------------------------------------------
+# PHP mail() is the default. Use SMTP so verification codes arrive reliably.
+# Gmail SMTP requires an App Password, not your normal account password:
+# https://support.google.com/accounts/answer/185833
+
+# email.protocol = smtp
+# email.fromEmail = no-reply@your-domain.test
+# email.fromName = 'LUMÉ Beauty Studio'
+# email.SMTPHost = smtp.gmail.com
+# email.SMTPUser = your-account@gmail.com
+# email.SMTPPass = app-password
+# email.SMTPPort = 587
+# email.SMTPCrypto = tls
+
 # If you use MySQLi as tests, first update the values of Config\Database::$tests.
 # database.tests.hostname = localhost
 # database.tests.database = ci4_test

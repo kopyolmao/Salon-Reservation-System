@@ -12,6 +12,11 @@ $routes->get('logout', 'Auth\LoginController::logout');
 $routes->get('register', 'Auth\RegisterController::showRegister');
 $routes->post('register', 'Auth\RegisterController::register');
 
+$routes->get('verify-email', 'Auth\VerificationController::show', ['filter' => 'auth']);
+$routes->post('verify-email', 'Auth\VerificationController::verify', ['filter' => 'auth']);
+$routes->post('verify-email/resend', 'Auth\VerificationController::resend', ['filter' => 'auth']);
+$routes->post('verify-email/change', 'Auth\VerificationController::changeEmail', ['filter' => 'auth']);
+
 $routes->get('dashboard', 'Dashboard::index', ['filter' => 'auth']);
 
 $routes->get('appointments', 'Appointments::index', ['filter' => 'auth']);
@@ -21,15 +26,15 @@ $routes->get('services', 'ServiceCatalog::index', ['filter' => ['auth', 'role:su
 $routes->get('clients', 'Clients::index', ['filter' => ['auth', 'role:superadmin,manager,receptionist']]);
 $routes->get('staff', 'Staff::index', ['filter' => ['auth', 'role:superadmin,manager,receptionist']]);
 
-$routes->get('book', 'Customer\BookingController::index', ['filter' => ['auth', 'role:customer']]);
-$routes->get('book/confirmation/(:num)', 'Customer\BookingController::confirmation/$1', ['filter' => ['auth', 'role:customer']]);
-$routes->get('book/(:num)', 'Customer\BookingController::show/$1', ['filter' => ['auth', 'role:customer']]);
-$routes->post('book', 'Customer\BookingController::create', ['filter' => ['auth', 'role:customer']]);
-$routes->post('appointments/(:num)/cancel', 'Customer\BookingController::cancel/$1', ['filter' => ['auth', 'role:customer']]);
+$routes->get('book', 'Customer\BookingController::index', ['filter' => ['auth', 'role:customer', 'verified']]);
+$routes->get('book/confirmation/(:num)', 'Customer\BookingController::confirmation/$1', ['filter' => ['auth', 'role:customer', 'verified']]);
+$routes->get('book/(:num)', 'Customer\BookingController::show/$1', ['filter' => ['auth', 'role:customer', 'verified']]);
+$routes->post('book', 'Customer\BookingController::create', ['filter' => ['auth', 'role:customer', 'verified']]);
+$routes->post('appointments/(:num)/cancel', 'Customer\BookingController::cancel/$1', ['filter' => ['auth', 'role:customer', 'verified']]);
 
-$routes->get('payments/(:num)', 'Customer\PaymentController::show/$1', ['filter' => ['auth', 'role:customer']]);
-$routes->post('payments/(:num)/checkout', 'Customer\PaymentController::checkout/$1', ['filter' => ['auth', 'role:customer']]);
-$routes->get('payments/(:num)/return', 'Customer\PaymentController::complete/$1', ['filter' => ['auth', 'role:customer']]);
+$routes->get('payments/(:num)', 'Customer\PaymentController::show/$1', ['filter' => ['auth', 'role:customer', 'verified']]);
+$routes->post('payments/(:num)/checkout', 'Customer\PaymentController::checkout/$1', ['filter' => ['auth', 'role:customer', 'verified']]);
+$routes->get('payments/(:num)/return', 'Customer\PaymentController::complete/$1', ['filter' => ['auth', 'role:customer', 'verified']]);
 
 // PayMongo calls this without a session or CSRF token; the signature is the auth.
 $routes->post('api/webhooks/paymongo', 'Api\PayMongoWebhook::handle');

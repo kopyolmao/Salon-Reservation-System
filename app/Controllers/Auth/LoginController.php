@@ -4,6 +4,7 @@ namespace App\Controllers\Auth;
 
 use App\Controllers\BaseController;
 use App\Models\UserModel;
+use App\Services\AuditService;
 
 class LoginController extends BaseController
 {
@@ -47,13 +48,29 @@ class LoginController extends BaseController
             'user_id' => $user['id'],
             'user_name' => $user['first_name'] . ' ' . $user['last_name'],
             'role' => $user['role'],
+            'email_verified' => ! empty($user['email_verified_at']),
         ]);
+
+        (new AuditService())->record('auth.login', (int) $user['id'], 'user', (int) $user['id'], [
+            'role' => $user['role'],
+        ]);
+
+        if ($user['role'] === 'customer' && empty($user['email_verified_at'])) {
+            return redirect()->to('/verify-email')
+                ->with('success', 'Verify your email before booking an appointment.');
+        }
 
         return redirect()->to('/dashboard');
     }
 
     public function logout()
     {
+        $actorId = (int) session('user_id');
+
+        if ($actorId !== 0) {
+            (new AuditService())->record('auth.logout', $actorId);
+        }
+
         session()->destroy();
 
         return redirect()->to('/login');

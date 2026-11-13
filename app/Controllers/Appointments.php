@@ -78,7 +78,7 @@ class Appointments extends BaseController
         }
 
         try {
-            (new ReservationService())->transition((int) $id, $target);
+            (new ReservationService())->transition((int) $id, $target, (int) session('user_id'));
         } catch (RuntimeException $e) {
             return redirect()->to('/appointments')->with('error', $e->getMessage());
         }

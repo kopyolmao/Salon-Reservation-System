@@ -3,6 +3,7 @@
 namespace App\Controllers\Api;
 
 use App\Controllers\BaseController;
+use App\Services\AuditService;
 use App\Services\PayMongoService;
 use App\Services\ReservationService;
 use Throwable;
@@ -187,6 +188,10 @@ class PayMongoWebhook extends BaseController
             ->where('transaction_id', (int) $transaction['id'])
             ->where('status', 'created')
             ->update(['status' => 'failed', 'updated_at' => $now]);
+
+        (new AuditService())->record('payment.failed', null, 'transaction', (int) $transaction['id'], [
+            'appointment_id' => (int) $transaction['appointment_id'],
+        ]);
     }
 
     /**
@@ -207,5 +212,11 @@ class PayMongoWebhook extends BaseController
                 'paid_at' => $now,
                 'updated_at' => $now,
             ]);
+
+        (new AuditService())->record('payment.refund_pending', null, 'transaction', (int) $transaction['id'], [
+            'appointment_id' => (int) $transaction['appointment_id'],
+            'reason' => 'amount_mismatch',
+            'payment_id' => $payment['payment_id'],
+        ]);
     }
 }

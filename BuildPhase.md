@@ -13,7 +13,7 @@ Read this first when resuming work. The blueprint is `README.md`.
 
 ## Current status
 
-Phases 1-3 are done and pushed. The LUMÉ UI redesign is done and uncommitted (see below).
+Phases 1-3, the UI redesign, reservation lifecycle hardening, and the Foundation phase are done. Gmail API notifications are not started.
 
 ### Phase 1 - database (done)
 
@@ -186,7 +186,7 @@ The return URL (`/payments/{id}/return`) only triggers reconciliation; arriving 
 php vendor\bin\phpunit --no-coverage
 ```
 
-`tests/database/ReservationLifecycleTest.php` (14 tests) covers expiry, paid rows surviving expiry, delayed notification, late reconfirm, reassigned-slot refund, cancellation refund, invalid transitions, double booking, `in_progress` blocking, lazy skip, idempotent payment, duplicate event key and webhook signatures. Test classes set `protected $namespace = 'App'` so the app migrations run in the test DB. Full suite: 29 tests, 52 assertions, ~6 minutes (migrations refresh per class).
+`tests/database/ReservationLifecycleTest.php` (14 tests) covers expiry, paid rows surviving expiry, delayed notification, late reconfirm, reassigned-slot refund, cancellation refund, invalid transitions, double booking, `in_progress` blocking, lazy skip, idempotent payment, duplicate event key and webhook signatures. Test classes set `protected $namespace = 'App'` so the app migrations run in the test DB. Full suite: 39 tests, 81 assertions, ~14 minutes (migrations refresh per class).
 
 ### Still open
 
@@ -194,6 +194,53 @@ php vendor\bin\phpunit --no-coverage
 2. Live webhook delivery needs a public URL (signature and handling tested locally).
 3. Refunds are recorded as `refund_pending`; the PayMongo refund API call is manual.
 4. `no_show` is not implemented; attendance policy is undecided.
+
+## Phase 6 - Foundation: email verification and audit (done)
+
+### Schema (`2026-11-13-000001_AddEmailVerificationAndAudit`)
+
+- `users.email_verified_at` (`DATETIME NULL`). The migration backfills existing accounts as verified; only new registrations start unverified.
+- `email_verifications`: one row per code (`user_id`, `email`, `code_hash`, `attempts`, `expires_at`, `consumed_at`, `ip_address`, `created_at`).
+- `audit_logs`: `actor_id` (nullable, `SET NULL`), `action`, `entity_type`, `entity_id`, `meta` JSON text, `ip_address`, `created_at`.
+
+Run `php spark migrate` after pulling this change.
+
+### Verification rules (`App\Services\VerificationService`)
+
+| Rule | Enforced |
+| --- | --- |
+| Code format | 6 digits from `random_int`, stored as `password_hash` |
+| Expiry | 5 minutes |
+| Incorrect attempts | 5 per code; then the code is consumed |
+| Resend cooldown | 60 seconds |
+| Account request limit | 5 codes per 25 minutes |
+| IP request limit | 20 codes per 25 minutes |
+| New code | Invalidates every previous unused code |
+| Email correction | Replaces the address only while unverified, invalidates the old code, and counts toward the same limits |
+| Delivery failure | The unsent row is deleted, so a transport failure does not consume a request |
+
+`VerificationController` serves `GET/POST /verify-email`, `POST /verify-email/resend`, and `POST /verify-email/change`. Registration signs the customer in, sends the first code, and redirects to `/verify-email`. Login sends unverified customers there too. The `verified` filter reads `users.email_verified_at` from the database (not the session) and protects all booking, cancellation, and payment routes.
+
+Local development logs the code only when `CI_ENVIRONMENT=development`, as a fallback when mail is not configured. Production requires SMTP settings in `.env`; see the EMAIL block in `env`.
+
+### Audit
+
+`App\Services\AuditService::record()` writes actor, action, entity, JSON metadata, IP, and timestamp. An audit failure is logged and never rolls back the action it describes. Wired actions:
+
+- `account.registered`, `account.email_verified`, `account.email_changed`
+- `auth.login`, `auth.logout`
+- `appointment.created`, `appointment.cancelled`, `appointment.status_changed`, `appointment.expired`
+- `payment.deposit_recorded`, `payment.failed`, `payment.refund_pending`
+
+### Tests
+
+`tests/database/EmailVerificationTest.php` covers hashed storage, successful verification, expiry, the 5-attempt limit, resend cooldown, account and IP request limits, email-correction invalidation, and audit writes. `tests/feature/VerifiedBookingAccessTest.php` proves an unverified customer is redirected from `/book` while a verified customer reaches it.
+
+### Still open
+
+1. Real email delivery is untested; configure SMTP or the future Gmail API credentials first.
+2. Gmail API sending, notifications, and retries belong to the notifications phase.
+3. The role/permission matrix (admin, owner, manager) is still awaiting a decision; existing server-side role filters are unchanged.
 
 ## Remaining phases (from README)
 

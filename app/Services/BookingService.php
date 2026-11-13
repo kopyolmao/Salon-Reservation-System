@@ -229,6 +229,15 @@ class BookingService
             throw $e;
         }
 
+        (new AuditService())->record('appointment.created', $customerId, 'appointment', $appointmentId, [
+            'service_id' => $serviceId,
+            'stylist_id' => $stylistId,
+            'appointment_date' => $date,
+            'start_time' => $this->formatMinutes($start),
+            'total_amount' => $totalAmount,
+            'deposit_amount' => $depositAmount,
+        ]);
+
         return [
             'appointment' => [
                 'id' => $appointmentId,

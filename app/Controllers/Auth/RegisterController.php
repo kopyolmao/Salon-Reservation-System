@@ -4,6 +4,9 @@ namespace App\Controllers\Auth;
 
 use App\Controllers\BaseController;
 use App\Models\UserModel;
+use App\Services\AuditService;
+use App\Services\VerificationService;
+use RuntimeException;
 
 class RegisterController extends BaseController
 {
@@ -73,7 +76,7 @@ class RegisterController extends BaseController
         }
 
         $model = new UserModel();
-        $model->insert([
+        $created = $model->insert([
             'first_name' => $this->request->getPost('first_name'),
             'last_name' => $this->request->getPost('last_name'),
             'email' => $this->request->getPost('email'),
@@ -83,6 +86,37 @@ class RegisterController extends BaseController
             'is_active' => 1,
         ]);
 
-        return redirect()->to('/login')->with('success', 'Account created. You can now sign in.');
+        if (! $created) {
+            return redirect()->back()->withInput()
+                ->with('error', 'We could not create your account. Please try again.');
+        }
+
+        $userId = (int) $model->getInsertID();
+
+        (new AuditService())->record('account.registered', $userId, 'user', $userId, [
+            'email' => $this->request->getPost('email'),
+            'role' => 'customer',
+        ]);
+
+        session()->regenerate();
+        session()->set([
+            'user_id' => $userId,
+            'user_name' => $this->request->getPost('first_name') . ' ' . $this->request->getPost('last_name'),
+            'role' => 'customer',
+            'email_verified' => false,
+        ]);
+
+        try {
+            (new VerificationService())->sendCode(
+                $userId,
+                (string) $this->request->getPost('email'),
+                $this->request->getIPAddress()
+            );
+        } catch (RuntimeException $e) {
+            return redirect()->to('/verify-email')->with('error', $e->getMessage());
+        }
+
+        return redirect()->to('/verify-email')
+            ->with('success', 'Account created. Enter the code we sent to your email.');
     }
 }

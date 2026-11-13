@@ -1,7 +1,13 @@
 <?php
 $path = trim(uri_string(), '/');
 $isLogin = $path === 'login';
-$pageTitle = $isLogin ? 'Log in' : 'Create account';
+$isRegister = $path === 'register';
+$pageTitle = match (true) {
+    $isLogin => 'Log in',
+    $isRegister => 'Create account',
+    $path === 'verify-email' => 'Verify email',
+    default => 'LUMÉ Beauty Studio',
+};
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -16,7 +22,7 @@ $pageTitle = $isLogin ? 'Log in' : 'Create account';
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="<?= base_url('assets/css/app.css') ?>">
 </head>
-<body class="auth-body <?= $isLogin ? 'auth-login' : 'auth-register' ?>">
+<body class="auth-body <?= $isLogin ? 'auth-login' : ($isRegister ? 'auth-register' : 'auth-verify') ?>">
 <div class="auth-site">
 
     <header class="auth-header">
@@ -30,7 +36,7 @@ $pageTitle = $isLogin ? 'Log in' : 'Create account';
 
         <nav class="auth-nav" aria-label="Account">
             <a class="auth-nav-link<?= $isLogin ? ' is-active' : '' ?>" href="<?= site_url('login') ?>"<?= $isLogin ? ' aria-current="page"' : '' ?>>Log in</a>
-            <a class="auth-nav-link<?= $isLogin ? '' : ' is-active' ?>" href="<?= site_url('register') ?>"<?= $isLogin ? '' : ' aria-current="page"' ?>>Register</a>
+            <a class="auth-nav-link<?= $isRegister ? ' is-active' : '' ?>" href="<?= site_url('register') ?>"<?= $isRegister ? ' aria-current="page"' : '' ?>>Register</a>
         </nav>
     </header>
 

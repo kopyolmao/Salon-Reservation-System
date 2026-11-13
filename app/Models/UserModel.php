@@ -10,7 +10,7 @@ class UserModel extends Model
     protected $primaryKey = 'id';
     protected $returnType = 'array';
     protected $allowedFields = [
-        'first_name', 'last_name', 'email', 'phone', 'password_hash', 'role', 'is_active',
+        'first_name', 'last_name', 'email', 'phone', 'password_hash', 'role', 'is_active', 'email_verified_at',
     ];
     protected $useTimestamps = true;
     protected $createdField = 'created_at';

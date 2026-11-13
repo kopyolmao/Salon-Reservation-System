@@ -145,6 +145,12 @@ if ($loggedIn) {
         </header>
 
         <main class="page">
+            <?php if ($loggedIn && $role === 'customer' && session('email_verified') === false): ?>
+                <div class="verify-banner" role="status">
+                    <?= icon('alert') ?>
+                    <span>Verify your email to book an appointment. <a href="<?= site_url('verify-email') ?>">Enter your code</a></span>
+                </div>
+            <?php endif ?>
             <?= $this->renderSection('content') ?>
         </main>
     </div>

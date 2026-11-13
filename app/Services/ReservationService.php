@@ -210,6 +210,13 @@ class ReservationService
 
             $this->db->transCommit();
 
+            (new AuditService())->record('payment.deposit_recorded', null, 'transaction', $transactionId, [
+                'appointment_id' => (int) $appointment['id'],
+                'outcome' => $outcome,
+                'amount' => $transaction['deposit_amount'],
+                'payment_id' => $payment['payment_id'],
+            ]);
+
             return $outcome;
         } catch (Throwable $e) {
             $this->db->transRollback();
@@ -259,6 +266,10 @@ class ReservationService
 
             $this->db->transCommit();
 
+            (new AuditService())->record('appointment.cancelled', $customerId, 'appointment', $appointmentId, [
+                'previous_status' => $appointment['status'],
+            ]);
+
             return $appointment;
         } catch (Throwable $e) {
             $this->db->transRollback();
@@ -272,7 +283,7 @@ class ReservationService
      *
      * @return array<string, mixed> the updated appointment
      */
-    public function transition(int $appointmentId, string $to): array
+    public function transition(int $appointmentId, string $to, ?int $actorId = null): array
     {
         $this->db->transBegin();
 
@@ -307,6 +318,11 @@ class ReservationService
             }
 
             $this->db->transCommit();
+
+            (new AuditService())->record('appointment.status_changed', $actorId, 'appointment', $appointmentId, [
+                'from' => $appointment['status'],
+                'to' => $to,
+            ]);
 
             return $appointment;
         } catch (Throwable $e) {
@@ -370,6 +386,10 @@ class ReservationService
             }
 
             $this->db->transCommit();
+
+            (new AuditService())->record('appointment.expired', null, 'appointment', $appointmentId, [
+                'transaction_id' => $transaction ? (int) $transaction['id'] : null,
+            ]);
 
             return true;
         } catch (Throwable $e) {
