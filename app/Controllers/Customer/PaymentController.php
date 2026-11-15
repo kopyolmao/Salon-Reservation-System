@@ -166,7 +166,9 @@ class PaymentController extends BaseController
      */
     private function ownedAppointment(int $appointmentId): array
     {
-        (new ReservationService())->expireDueHolds();
+        $reservations = new ReservationService();
+        $reservations->expireDueHolds();
+        $reservations->completePastAppointments();
 
         $appointment = $this->bookings->findOwned($appointmentId, (int) session('user_id'));
 

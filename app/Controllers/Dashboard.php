@@ -8,7 +8,9 @@ class Dashboard extends BaseController
 {
     public function index(): string
     {
-        (new ReservationService())->expireDueHolds();
+        $reservations = new ReservationService();
+        $reservations->expireDueHolds();
+        $reservations->completePastAppointments();
 
         return session('role') === 'customer'
             ? $this->customerDashboard()

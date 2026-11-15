@@ -165,6 +165,28 @@ final class ReservationLifecycleTest extends CIUnitTestCase
         (new ReservationService())->transition($booking['appointment']['id'], 'pending_payment');
     }
 
+    public function testPastActiveAppointmentCompletesAutomatically(): void
+    {
+        $booking = $this->book();
+        $service = new ReservationService();
+        $service->markDepositPaid($booking['transaction']['id'], $this->paid());
+        $service->transition($booking['appointment']['id'], 'in_progress');
+
+        $this->db->table('appointments')
+            ->where('id', $booking['appointment']['id'])
+            ->update([
+                'appointment_date' => date('Y-m-d', strtotime('-1 day')),
+                'start_time' => '09:00:00',
+                'end_time' => '10:00:00',
+            ]);
+
+        $this->assertSame(1, $service->completePastAppointments());
+        $this->assertSame('completed', $this->appointmentStatus($booking['appointment']['id']));
+
+        $row = $this->db->table('appointments')->where('id', $booking['appointment']['id'])->get()->getRowArray();
+        $this->assertNotNull($row['completed_at']);
+    }
+
     public function testSameSlotCannotBeBookedTwice(): void
     {
         $this->book();

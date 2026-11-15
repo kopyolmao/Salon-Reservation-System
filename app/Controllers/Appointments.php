@@ -9,7 +9,9 @@ class Appointments extends BaseController
 {
     public function index()
     {
-        (new ReservationService())->expireDueHolds();
+        $reservations = new ReservationService();
+        $reservations->expireDueHolds();
+        $reservations->completePastAppointments();
 
         $q = trim((string)($this->request->getGet('q') ?? ''));
         $status = (string)($this->request->getGet('status') ?? '');

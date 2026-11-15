@@ -120,6 +120,45 @@ class ReservationService
     }
 
     /**
+     * Close bookings whose slot has already ended.
+     *
+     * shortcut: confirmed rows auto-complete as well, because no-show has no
+     * status yet; split them out when the no-show policy lands.
+     */
+    public function completePastAppointments(int $limit = 200): int
+    {
+        $now = date('Y-m-d H:i:s');
+
+        $rows = $this->db->query(
+            'SELECT id, status FROM appointments
+             WHERE status IN (?, ?) AND TIMESTAMP(appointment_date, end_time) < ?
+             ORDER BY appointment_date ASC, start_time ASC
+             LIMIT ' . (int) $limit,
+            ['confirmed', 'in_progress', $now]
+        )->getResultArray();
+
+        if ($rows === []) {
+            return 0;
+        }
+
+        $ids = array_map(static fn (array $row): int => (int) $row['id'], $rows);
+
+        $this->db->table('appointments')
+            ->whereIn('id', $ids)
+            ->update(['status' => 'completed', 'completed_at' => $now, 'updated_at' => $now]);
+
+        foreach ($rows as $row) {
+            (new AuditService())->record('appointment.status_changed', null, 'appointment', (int) $row['id'], [
+                'from' => $row['status'],
+                'to' => 'completed',
+                'automatic' => true,
+            ]);
+        }
+
+        return count($ids);
+    }
+
+    /**
      * Record a verified deposit payment and reconcile the appointment.
      * Returns: confirmed, reconfirmed, refund_pending, recorded, already_paid.
      *

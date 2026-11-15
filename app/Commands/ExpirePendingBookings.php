@@ -10,7 +10,7 @@ class ExpirePendingBookings extends BaseCommand
 {
     protected $group = 'bookings';
     protected $name = 'bookings:expire-pending';
-    protected $description = 'Expire unpaid reservation holds past their payment deadline and reconcile PayMongo.';
+    protected $description = 'Expire unpaid holds, reconcile PayMongo, and complete past appointments.';
     protected $usage = 'bookings:expire-pending [--no-reconcile]';
     protected $options = [
         '--no-reconcile' => 'Skip PayMongo verification (used by page requests).',
@@ -20,13 +20,16 @@ class ExpirePendingBookings extends BaseCommand
     {
         $reconcile = ! array_key_exists('no-reconcile', $params);
 
-        $stats = (new ReservationService())->expireDueHolds($reconcile);
+        $reservations = new ReservationService();
+        $stats = $reservations->expireDueHolds($reconcile);
+        $completed = $reservations->completePastAppointments();
 
         CLI::write(sprintf(
-            'Expired: %d  Reconciled payments: %d  Kept for retry: %d',
+            'Expired: %d  Reconciled payments: %d  Kept for retry: %d  Completed: %d',
             $stats['expired'],
             $stats['reconciled'],
-            $stats['skipped']
+            $stats['skipped'],
+            $completed
         ), 'green');
 
         log_message('info', 'bookings:expire-pending {stats}', $stats);
