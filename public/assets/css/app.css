@@ -382,6 +382,7 @@ h4 {
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--muted-light);
+  font-variant-numeric: tabular-nums;
 }
 
 .topbar-clock::before {
