@@ -1182,13 +1182,13 @@ h4 {
 }
 
 .status.completed {
-  background: #eceae5;
-  color: #5c5750;
+  background: var(--green);
+  color: #f6f3ec;
 }
 
 .status.cancelled {
-  background: #efedea;
-  color: #858078;
+  background: var(--red-soft);
+  color: var(--red);
 }
 
 .status.expired {
