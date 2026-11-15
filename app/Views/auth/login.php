@@ -21,7 +21,7 @@
             id="email"
             name="email"
             value="<?= esc(old('email')) ?>"
-            placeholder="you@example.com"
+            placeholder="Enter your email"
             autocomplete="email"
             inputmode="email"
             spellcheck="false"
