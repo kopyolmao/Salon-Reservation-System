@@ -33,11 +33,6 @@ $pageTitle = match (true) {
                 <span>Beauty Studio</span>
             </span>
         </a>
-
-        <nav class="auth-nav" aria-label="Account">
-            <a class="auth-nav-link<?= $isLogin ? ' is-active' : '' ?>" href="<?= site_url('login') ?>"<?= $isLogin ? ' aria-current="page"' : '' ?>>Log in</a>
-            <a class="auth-nav-link<?= $isRegister ? ' is-active' : '' ?>" href="<?= site_url('register') ?>"<?= $isRegister ? ' aria-current="page"' : '' ?>>Register</a>
-        </nav>
     </header>
 
     <main class="auth-main">
