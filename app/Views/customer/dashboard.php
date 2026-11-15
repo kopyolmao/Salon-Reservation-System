@@ -61,7 +61,6 @@ $otherDue = array_values(array_filter($due, static fn (array $row): bool => ! $u
                     <span class="empty-icon"><?= icon('sparkle') ?></span>
                     <strong>No upcoming appointments</strong>
                     <p>Choose a service and a time that suits you.</p>
-                    <a class="primary-btn" href="<?= site_url('book') ?>">Book an appointment</a>
                 </div>
             <?php else: ?>
                 <article class="appointment-ticket">
