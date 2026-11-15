@@ -119,7 +119,7 @@ if ($loggedIn) {
                         <?= icon('search') ?>
                         <input type="search" name="q" placeholder="Search appointments or clients" aria-label="Search appointments or clients" value="<?= esc(service('request')->getGet('q') ?? '') ?>">
                     </form>
-                <?php elseif (! $loggedIn): ?>
+                <?php else: ?>
                     <span class="topbar-wordmark">LUMÉ Beauty Studio</span>
                 <?php endif ?>
             </div>
