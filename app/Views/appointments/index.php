@@ -108,9 +108,6 @@ $paymentLabel = [
                                 <span class="empty-icon"><?= icon('calendar') ?></span>
                                 <strong><?= $isCustomer ? 'No reservations yet' : 'No appointments found' ?></strong>
                                 <p><?= $isCustomer ? 'Book your first appointment to see it here.' : 'Try a different search or status filter.' ?></p>
-                                <?php if ($isCustomer): ?>
-                                    <a class="primary-btn" href="<?= site_url('book') ?>">Book an appointment</a>
-                                <?php endif ?>
                             </div>
                         </td>
                     </tr>

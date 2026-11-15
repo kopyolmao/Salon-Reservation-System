@@ -53,7 +53,6 @@ $otherDue = array_values(array_filter($due, static fn (array $row): bool => ! $u
                     <span class="eyebrow">UPCOMING</span>
                     <h3>Your next appointment</h3>
                 </div>
-                <a class="text-btn" href="<?= site_url('appointments') ?>">All bookings <?= icon('arrow-right') ?></a>
             </div>
 
             <?php if (! $upcoming): ?>
@@ -90,8 +89,9 @@ $otherDue = array_values(array_filter($due, static fn (array $row): bool => ! $u
                         <div class="ticket-actions">
                             <?php if ($upcoming['status'] === 'pending_payment'): ?>
                                 <a class="primary-btn" href="<?= site_url('payments/' . $upcoming['id']) ?>">Pay deposit</a>
+                            <?php else: ?>
+                                <a class="secondary-btn" href="<?= site_url('payments/' . $upcoming['id']) ?>">View details</a>
                             <?php endif ?>
-                            <a class="secondary-btn" href="<?= site_url('payments/' . $upcoming['id']) ?>">View details</a>
                         </div>
                     </div>
                 </article>

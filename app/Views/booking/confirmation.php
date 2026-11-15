@@ -108,12 +108,11 @@ $statusClass = [
             <h3><?= $paid ? 'See you at the studio' : 'Complete your deposit' ?></h3>
             <p class="row-muted"><?= $paid ? 'Arrive a few minutes early. The balance is settled in studio after your service.' : 'Payment is handled by PayMongo. Once verified, your appointment moves to confirmed automatically.' ?></p>
 
-            <div class="pay-actions">
-                <?php if ($appointment['status'] === 'pending_payment'): ?>
+            <?php if ($appointment['status'] === 'pending_payment'): ?>
+                <div class="pay-actions">
                     <a class="primary-btn" href="<?= site_url('payments/' . $appointment['id']) ?>">Pay deposit</a>
-                <?php endif ?>
-                <a class="secondary-btn" href="<?= site_url('appointments') ?>">View my bookings</a>
-            </div>
+                </div>
+            <?php endif ?>
         </div>
     </aside>
 </div>

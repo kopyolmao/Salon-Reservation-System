@@ -141,21 +141,21 @@ $paymentLabel = [
             <strong>₱<?= esc(number_format((float) $appointment['deposit_amount'], 2)) ?></strong>
         </div>
 
-        <div class="pay-actions">
-            <?php if ($pending && $paymongoReady): ?>
-                <form method="post" action="<?= site_url('payments/' . $appointment['id'] . '/checkout') ?>">
-                    <?= csrf_field() ?>
-                    <button class="primary-btn full-btn" type="submit">
-                        <?= icon('lock') ?>
-                        Pay deposit with PayMongo
-                    </button>
-                </form>
-            <?php elseif ($paid): ?>
-                <a class="primary-btn full-btn" href="<?= site_url('appointments') ?>">View my bookings</a>
-            <?php elseif ($expired || $cancelled): ?>
-                <a class="primary-btn full-btn" href="<?= site_url('book') ?>">Book a new appointment</a>
-            <?php endif ?>
-        </div>
+        <?php if (($pending && $paymongoReady) || $expired || $cancelled): ?>
+            <div class="pay-actions">
+                <?php if ($pending && $paymongoReady): ?>
+                    <form method="post" action="<?= site_url('payments/' . $appointment['id'] . '/checkout') ?>">
+                        <?= csrf_field() ?>
+                        <button class="primary-btn full-btn" type="submit">
+                            <?= icon('lock') ?>
+                            Pay deposit with PayMongo
+                        </button>
+                    </form>
+                <?php else: ?>
+                    <a class="primary-btn full-btn" href="<?= site_url('book') ?>">Book a new appointment</a>
+                <?php endif ?>
+            </div>
+        <?php endif ?>
 
         <?php if ($paid && $appointment['paid_at']): ?>
             <p class="summary-note"><?= icon('check') ?> Paid on <?= esc(date('M j, Y g:i A', strtotime($appointment['paid_at']))) ?>.</p>

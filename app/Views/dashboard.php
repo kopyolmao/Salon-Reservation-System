@@ -44,10 +44,6 @@ $statusLabel = [
         <h2 id="studio-hero-title">Every detail,<br><em>in place.</em></h2>
         <p>Reservations, clients, staff and deposits in one quiet workspace built on real salon data.</p>
         <div class="studio-hero-actions">
-            <a class="light-btn" href="<?= site_url('appointments') ?>">
-                Open the day
-                <?= icon('arrow-right') ?>
-            </a>
             <a class="ghost-btn" href="<?= site_url('services') ?>">Service catalog</a>
         </div>
     </div>
@@ -86,7 +82,6 @@ $statusLabel = [
                 <span class="eyebrow">TODAY</span>
                 <h3>Studio schedule</h3>
             </div>
-            <a class="text-btn" href="<?= site_url('appointments') ?>">View all <?= icon('arrow-right') ?></a>
         </div>
 
         <?php if (empty($schedule)): ?>
