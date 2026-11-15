@@ -81,4 +81,17 @@
             }
         });
     });
+    var clock = document.getElementById('topbarClock');
+    if (clock) {
+        var salonTime = new Intl.DateTimeFormat('en-US', {
+            timeZone: 'Asia/Manila',
+            weekday: 'long',
+            hour: 'numeric',
+            minute: '2-digit',
+            hour12: true
+        });
+        var tick = function () { clock.textContent = salonTime.format(new Date()); };
+        tick();
+        setInterval(tick, 30000);
+    }
 })();

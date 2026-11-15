@@ -373,6 +373,25 @@ h4 {
   color: var(--muted);
 }
 
+.topbar-clock {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--muted-light);
+}
+
+.topbar-clock::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--champagne);
+}
+
 .top-search {
   display: flex;
   align-items: center;
@@ -2507,6 +2526,10 @@ h4 {
   }
 
   .top-search {
+    display: none;
+  }
+
+  .topbar-clock {
     display: none;
   }
 
