@@ -40,11 +40,18 @@ class BookingController extends BaseController
             $date = date('Y-m-d');
         }
 
+        $time = (string) ($this->request->getGet('time') ?? '');
+
+        if (! preg_match('/^\d{1,2}:\d{2}$/', $time)) {
+            $time = '';
+        }
+
         return view('booking/show', [
             'title' => 'Book ' . $service['name'],
             'service' => $service,
             'date' => $date,
-            'slots' => (new BookingService())->getAvailableSlots((int) $service['id'], $date),
+            'time' => $time,
+            'stylists' => $time === '' ? [] : (new BookingService())->availableStylists((int) $service['id'], $date, $time),
         ]);
     }
 
@@ -53,30 +60,25 @@ class BookingController extends BaseController
         if (! $this->validate([
             'service_id' => 'required|is_natural_no_zero',
             'appointment_date' => 'required|valid_date[Y-m-d]',
-            'slot' => 'required',
+            'time' => 'required|regex_match[/^\d{1,2}:\d{2}$/]',
         ])) {
             return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
         }
 
         $serviceId = (int) $this->request->getPost('service_id');
         $date = (string) $this->request->getPost('appointment_date');
-        $slot = (string) $this->request->getPost('slot');
-
-        if (! preg_match('/^(\d+)\|(\d{1,2}:\d{2})$/', $slot, $matches)) {
-            return redirect()->back()->withInput()->with('error', 'Please choose a valid time slot.');
-        }
+        $time = (string) $this->request->getPost('time');
 
         try {
-            $booking = (new BookingService())->book(
+            $booking = (new BookingService())->bookAt(
                 (int) session('user_id'),
                 $serviceId,
-                (int) $matches[1],
                 $date,
-                $matches[2]
+                $time
             );
         } catch (RuntimeException $e) {
             return redirect()
-                ->to('/book/' . $serviceId . '?date=' . urlencode($date))
+                ->to('/book/' . $serviceId . '?date=' . urlencode($date) . '&time=' . urlencode($time))
                 ->withInput()
                 ->with('error', $e->getMessage());
         }

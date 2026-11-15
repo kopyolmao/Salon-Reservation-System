@@ -201,12 +201,9 @@ final class ReservationLifecycleTest extends CIUnitTestCase
         (new ReservationService())->markDepositPaid($booking['transaction']['id'], $this->paid());
         (new ReservationService())->transition($booking['appointment']['id'], 'in_progress');
 
-        $starts = array_column(
-            (new BookingService())->getAvailableSlots($this->serviceId, $this->date),
-            'start_time'
-        );
+        $available = (new BookingService())->availableStylists($this->serviceId, $this->date, '09:00');
 
-        $this->assertNotContains('09:00', $starts);
+        $this->assertSame([], $available);
     }
 
     public function testExpirySkipsOpenCheckoutWithoutReconciliation(): void

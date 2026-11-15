@@ -42,12 +42,12 @@ class BookingService
     }
 
     /**
-     * Cancel a customer's own reservation. Paid deposits are not refunded
-     * automatically; staff handle them manually.
+     * Stylists who can take the whole service at that exact minute,
+     * in name order. First entry is the one booking will assign.
      *
-     * @return array<string, mixed>
+     * @return list<array{stylist_id: int, stylist_name: string}>
      */
-    public function getAvailableSlots(int $serviceId, string $date): array
+    public function availableStylists(int $serviceId, string $date, string $startTime): array
     {
         $service = $this->services->find($serviceId);
 
@@ -57,7 +57,18 @@ class BookingService
 
         $duration = (int) $service['duration_minutes'];
 
-        if ($duration <= 0) {
+        if ($duration <= 0 || ! preg_match('/^\d{1,2}:\d{2}(:\d{2})?$/', $startTime)) {
+            return [];
+        }
+
+        $start = $this->toMinutes($startTime);
+        $end = $start + $duration;
+
+        if ($end > 24 * 60) {
+            return [];
+        }
+
+        if ($date === date('Y-m-d') && $start < (int) date('G') * 60 + (int) date('i')) {
             return [];
         }
 
@@ -68,31 +79,26 @@ class BookingService
         }
 
         $appointments = $this->getActiveAppointments(array_column($stylists, 'stylist_id'), $date);
-        $slots = [];
+        $available = [];
 
         foreach ($stylists as $stylist) {
             $stylistId = (int) $stylist['stylist_id'];
-            $name = $stylist['first_name'] . ' ' . $stylist['last_name'];
 
-            foreach ($this->buildSlots($stylist, $duration, $appointments[$stylistId] ?? []) as $slot) {
-                if ($date === date('Y-m-d') && $this->toMinutes($slot['start_time']) < (int) date('G') * 60 + (int) date('i')) {
-                    continue;
-                }
-
-                $slots[] = [
-                    'stylist_id' => $stylistId,
-                    'stylist_name' => $name,
-                    'start_time' => $slot['start_time'],
-                    'end_time' => $slot['end_time'],
-                ];
+            if ($start < $this->toMinutes($stylist['start_time']) || $end > $this->toMinutes($stylist['end_time'])) {
+                continue;
             }
+
+            if ($this->overlaps($start, $end, $appointments[$stylistId] ?? [])) {
+                continue;
+            }
+
+            $available[] = [
+                'stylist_id' => $stylistId,
+                'stylist_name' => $stylist['first_name'] . ' ' . $stylist['last_name'],
+            ];
         }
 
-        usort($slots, static function (array $a, array $b): int {
-            return [$a['start_time'], $a['stylist_name']] <=> [$b['start_time'], $b['stylist_name']];
-        });
-
-        return $slots;
+        return $available;
     }
 
     /**
@@ -263,6 +269,33 @@ class BookingService
     }
 
     /**
+     * Book the first free stylist at the exact minute.
+     *
+     * @return array{appointment: array<string, mixed>, transaction: array<string, mixed>}
+     */
+    public function bookAt(int $customerId, int $serviceId, string $date, string $startTime): array
+    {
+        $stylists = $this->availableStylists($serviceId, $date, $startTime);
+
+        if ($stylists === []) {
+            throw new RuntimeException('No stylist is free at that time. Please choose another.');
+        }
+
+        $last = null;
+
+        foreach ($stylists as $stylist) {
+            try {
+                return $this->book($customerId, $serviceId, (int) $stylist['stylist_id'], $date, $startTime);
+            } catch (RuntimeException $e) {
+                // Slot was taken between the check and the lock; try the next stylist.
+                $last = $e;
+            }
+        }
+
+        throw $last;
+    }
+
+    /**
      * Stylists qualified for the service, rostered on that weekday,
      * and without approved leave covering the date.
      *
@@ -320,32 +353,6 @@ class BookingService
         }
 
         return $grouped;
-    }
-
-    /**
-     * @param array<string, mixed> $stylist
-     * @param list<array<string, mixed>> $appointments
-     *
-     * @return list<array{start_time: string, end_time: string}>
-     */
-    private function buildSlots(array $stylist, int $duration, array $appointments): array
-    {
-        $slots = [];
-        $cursor = $this->toMinutes($stylist['start_time']);
-        $scheduleEnd = $this->toMinutes($stylist['end_time']);
-
-        while ($cursor + $duration <= $scheduleEnd) {
-            if (! $this->overlaps($cursor, $cursor + $duration, $appointments)) {
-                $slots[] = [
-                    'start_time' => $this->formatMinutes($cursor),
-                    'end_time' => $this->formatMinutes($cursor + $duration),
-                ];
-            }
-
-            $cursor += $duration;
-        }
-
-        return $slots;
     }
 
     /**

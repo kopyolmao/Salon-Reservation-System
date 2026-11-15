@@ -65,63 +65,37 @@ final class BookingServiceTest extends CIUnitTestCase
         ]);
     }
 
-    public function testGeneratesConsecutiveSlotsWithoutBuffer(): void
+    public function testExactMinuteWithinShiftIsAvailable(): void
     {
-        $slots = (new BookingService())->getAvailableSlots($this->serviceId, $this->date);
+        $stylists = (new BookingService())->availableStylists($this->serviceId, $this->date, '09:07');
 
-        $this->assertSame(
-            ['09:00', '09:30', '10:00', '10:30', '11:00', '11:30'],
-            array_column($slots, 'start_time')
-        );
-        $this->assertSame('09:30', $slots[0]['end_time']);
-        $this->assertSame($this->stylistId, $slots[0]['stylist_id']);
-        $this->assertSame('Jane Stylist', $slots[0]['stylist_name']);
+        $this->assertSame($this->stylistId, $stylists[0]['stylist_id']);
+        $this->assertSame('Jane Stylist', $stylists[0]['stylist_name']);
     }
 
-    public function testSlotLengthFollowsServiceDuration(): void
+    public function testServiceMustFinishInsideShift(): void
     {
-        $this->db->table('services')->where('id', $this->serviceId)->update(['duration_minutes' => 45]);
+        $service = new BookingService();
 
-        $slots = (new BookingService())->getAvailableSlots($this->serviceId, $this->date);
-
-        $this->assertSame(['09:00', '09:45', '10:30', '11:15'], array_column($slots, 'start_time'));
-        $this->assertSame('12:00', $slots[3]['end_time']);
+        $this->assertNotSame([], $service->availableStylists($this->serviceId, $this->date, '11:30'));
+        $this->assertSame([], $service->availableStylists($this->serviceId, $this->date, '11:31'));
     }
 
-    public function testOverlappingAppointmentRemovesCoveredSlots(): void
+    public function testOverlapBlocksExactMinuteButAdjacentTimeIsFree(): void
     {
         $this->insertAppointment('10:00:00', '11:00:00');
+        $service = new BookingService();
 
-        $slots = (new BookingService())->getAvailableSlots($this->serviceId, $this->date);
-
-        $this->assertSame(['09:00', '09:30', '11:00', '11:30'], array_column($slots, 'start_time'));
+        $this->assertSame([], $service->availableStylists($this->serviceId, $this->date, '10:30'));
+        $this->assertNotSame([], $service->availableStylists($this->serviceId, $this->date, '09:30'));
+        $this->assertNotSame([], $service->availableStylists($this->serviceId, $this->date, '11:00'));
     }
 
-    public function testAdjacentAppointmentDoesNotBlockFollowingSlot(): void
-    {
-        $this->insertAppointment('09:00:00', '09:30:00');
-
-        $slots = (new BookingService())->getAvailableSlots($this->serviceId, $this->date);
-
-        $this->assertSame(['09:30', '10:00', '10:30', '11:00', '11:30'], array_column($slots, 'start_time'));
-    }
-
-    public function testPartiallyOverlappingAppointmentRemovesBothSlots(): void
-    {
-        $this->insertAppointment('09:15:00', '09:45:00');
-
-        $slots = (new BookingService())->getAvailableSlots($this->serviceId, $this->date);
-
-        $this->assertSame(['10:00', '10:30', '11:00', '11:30'], array_column($slots, 'start_time'));
-    }
-
-    public function testCancelledAppointmentDoesNotBlockSlots(): void
+    public function testCancelledAppointmentDoesNotBlock(): void
     {
         $this->insertAppointment('10:00:00', '11:00:00', 'cancelled');
 
-        $slots = (new BookingService())->getAvailableSlots($this->serviceId, $this->date);
-
-        $this->assertCount(6, $slots);
+        $this->assertNotSame([], (new BookingService())->availableStylists($this->serviceId, $this->date, '10:30'));
     }
 
     public function testApprovedTimeOffRemovesStylist(): void
@@ -138,10 +112,10 @@ final class BookingServiceTest extends CIUnitTestCase
             'updated_at' => $now,
         ]);
 
-        $this->assertSame([], (new BookingService())->getAvailableSlots($this->serviceId, $this->date));
+        $this->assertSame([], (new BookingService())->availableStylists($this->serviceId, $this->date, '10:00'));
     }
 
-    public function testPendingTimeOffDoesNotRemoveStylist(): void
+    public function testPendingTimeOffKeepsStylist(): void
     {
         $now = date('Y-m-d H:i:s');
 
@@ -155,31 +129,49 @@ final class BookingServiceTest extends CIUnitTestCase
             'updated_at' => $now,
         ]);
 
-        $this->assertCount(6, (new BookingService())->getAvailableSlots($this->serviceId, $this->date));
+        $this->assertNotSame([], (new BookingService())->availableStylists($this->serviceId, $this->date, '10:00'));
     }
 
-    public function testNonWorkingWeekdayHasNoSlots(): void
+    public function testNonWorkingWeekdayHasNoStylists(): void
     {
         $this->db->table('stylist_schedules')
             ->where('stylist_id', $this->stylistId)
             ->update(['is_working_day' => 0]);
 
-        $this->assertSame([], (new BookingService())->getAvailableSlots($this->serviceId, $this->date));
+        $this->assertSame([], (new BookingService())->availableStylists($this->serviceId, $this->date, '10:00'));
     }
 
-    public function testInactiveServiceHasNoSlots(): void
+    public function testInactiveServiceHasNoStylists(): void
     {
         $this->db->table('services')->where('id', $this->serviceId)->update(['is_active' => 0]);
 
-        $this->assertSame([], (new BookingService())->getAvailableSlots($this->serviceId, $this->date));
+        $this->assertSame([], (new BookingService())->availableStylists($this->serviceId, $this->date, '10:00'));
     }
 
-    private function insertAppointment(string $start, string $end, string $status = 'confirmed'): void
+    public function testBookingAtExactMinuteAssignsStylistAndFullDuration(): void
+    {
+        $booking = (new BookingService())->bookAt($this->insertCustomer(), $this->serviceId, $this->date, '10:07');
+
+        $this->assertSame($this->stylistId, $booking['appointment']['stylist_id']);
+        $this->assertSame('10:07', $booking['appointment']['start_time']);
+        $this->assertSame('10:37', $booking['appointment']['end_time']);
+    }
+
+    public function testBookingRejectedWhenNoStylistFree(): void
+    {
+        $this->insertAppointment('10:00:00', '11:00:00');
+
+        $this->expectException(RuntimeException::class);
+        (new BookingService())->bookAt($this->insertCustomer(), $this->serviceId, $this->date, '10:30');
+    }
+
+    private function insertCustomer(): int
     {
         $now = date('Y-m-d H:i:s');
-        $customerId = $this->db->table('users')->insert([
+
+        $this->db->table('users')->insert([
             'first_name' => 'Customer',
-            'last_name' => (string) random_int(1000, 9999),
+            'last_name' => 'Tester',
             'email' => 'customer' . random_int(1000, 9999) . '@example.test',
             'phone' => '09170000001',
             'password_hash' => password_hash('secret', PASSWORD_DEFAULT),
@@ -187,7 +179,15 @@ final class BookingServiceTest extends CIUnitTestCase
             'is_active' => 1,
             'created_at' => $now,
             'updated_at' => $now,
-        ]) ? (int) $this->db->insertID() : 0;
+        ]);
+
+        return (int) $this->db->insertID();
+    }
+
+    private function insertAppointment(string $start, string $end, string $status = 'confirmed'): void
+    {
+        $now = date('Y-m-d H:i:s');
+        $customerId = $this->insertCustomer();
 
         $this->db->table('appointments')->insert([
             'reference_number' => 'BK' . strtoupper(bin2hex(random_bytes(4))),

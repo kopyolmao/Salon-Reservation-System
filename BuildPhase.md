@@ -55,8 +55,9 @@ Session keys: `user_id`, `user_name`, `role`.
 
 - Models: `ServiceModel`, `StylistSkillModel`, `StylistScheduleModel`, `AppointmentModel`, `TransactionModel`
 - `app/Services/BookingService.php`:
-  - `getAvailableSlots()` filters active service, stylist skill, weekday schedule, approved leave, active appointments
-  - zero-buffer slots, overlap rule `start < existing.end AND end > existing.start`
+  - `availableStylists()` filters active service, stylist skill, weekday schedule, approved leave, active appointments, and returns every stylist free for the full duration at an exact minute
+  - `bookAt()` assigns the first free stylist, retrying the next one if the slot is taken between check and lock
+  - overlap rule `start < existing.end AND end > existing.start`
   - `book()` locks the stylist schedule row and appointment rows with `FOR UPDATE`, rechecks, then inserts `pending_payment` appointment + `unpaid` transaction hold (20% deposit)
 - `app/Controllers/Customer/BookingController.php` - service list, slot view, create, confirmation
 - Views: `app/Views/booking/index.php`, `show.php`, `confirmation.php`

@@ -1819,66 +1819,6 @@ h4 {
   font-size: 21px;
 }
 
-.slot-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
-  gap: 9px;
-}
-
-.slot-option {
-  cursor: pointer;
-}
-
-.slot-option input {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.slot-card {
-  display: block;
-  padding: 11px 12px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--white);
-  transition: border-color 0.2s var(--ease), background 0.2s var(--ease), color 0.2s var(--ease);
-}
-
-.slot-card strong {
-  display: block;
-  font-size: 12.5px;
-  font-weight: 600;
-}
-
-.slot-card small {
-  display: block;
-  margin-top: 2px;
-  font-size: 10.5px;
-  color: var(--muted);
-}
-
-.slot-option:hover .slot-card {
-  border-color: var(--champagne);
-}
-
-.slot-option input:checked + .slot-card {
-  border-color: var(--espresso);
-  background: var(--espresso);
-}
-
-.slot-option input:checked + .slot-card strong {
-  color: var(--ivory);
-}
-
-.slot-option input:checked + .slot-card small {
-  color: #c9bcaa;
-}
-
-.slot-option input:focus-visible + .slot-card {
-  outline: 2px solid var(--champagne);
-  outline-offset: 2px;
-}
-
 .summary-rows {
   display: grid;
   gap: 10px;
