@@ -14,37 +14,37 @@
     <?= csrf_field() ?>
 
     <div class="auth-field-row">
-        <div class="auth-field">
-            <label for="first_name">First name</label>
+        <div class="auth-field auth-field-float">
             <input
                 class="auth-input"
                 type="text"
                 id="first_name"
                 name="first_name"
                 value="<?= esc(old('first_name')) ?>"
-                placeholder="Maria"
+                placeholder=" "
                 autocomplete="given-name"
                 required
                 <?= isset($errors['first_name']) ? 'aria-invalid="true" aria-describedby="first-name-error"' : '' ?>
             >
+            <label for="first_name">First Name</label>
             <?php if (isset($errors['first_name'])): ?>
                 <p class="auth-error" id="first-name-error"><?= esc($errors['first_name']) ?></p>
             <?php endif ?>
         </div>
 
-        <div class="auth-field">
-            <label for="last_name">Last name</label>
+        <div class="auth-field auth-field-float">
             <input
                 class="auth-input"
                 type="text"
                 id="last_name"
                 name="last_name"
                 value="<?= esc(old('last_name')) ?>"
-                placeholder="Santos"
+                placeholder=" "
                 autocomplete="family-name"
                 required
                 <?= isset($errors['last_name']) ? 'aria-invalid="true" aria-describedby="last-name-error"' : '' ?>
             >
+            <label for="last_name">Last Name</label>
             <?php if (isset($errors['last_name'])): ?>
                 <p class="auth-error" id="last-name-error"><?= esc($errors['last_name']) ?></p>
             <?php endif ?>
