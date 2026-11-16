@@ -78,7 +78,7 @@ Customers can only reach their own appointments and payments. Every ownership ch
 - Web server: Apache/XAMPP in development; PHP 8.2.12.
 - Database: MySQL, database `salon_db` (tests use `salon_db_test`).
 - Browser: current evergreen desktop and mobile browsers; responsive layout down to 375px.
-- External services: PayMongo (checkout + webhooks), SMTP for verification email (configuration pending).
+- External services: PayMongo (checkout + webhooks), Gmail SMTP for verification email (App Password in local `.env`, not committed).
 - Timezone `Asia/Manila`; currency `PHP`.
 
 ### 2.4 Design constraints
@@ -303,7 +303,8 @@ Customers can only reach their own appointments and payments. Every ownership ch
 ### 6.2 Email
 
 - Verification codes are sent through CodeIgniter's email service.
-- Current configuration defaults to PHP `mail`; production shall use authenticated SMTP.
+- Development uses Gmail SMTP with an App Password in the local `.env`; the App Password must never be committed or pushed.
+- Production shall use authenticated SMTP supplied through server environment variables.
 - Delivery failure surfaces as an error to the user and does not create an unverified account twice.
 
 ### 6.3 Browser
@@ -358,7 +359,7 @@ Retention: appointments, transactions, and audit logs are kept indefinitely for 
 | No-show | Past active reservations auto-complete | Add `no_show` state and policy, or accept auto-complete |
 | Refund procedure | `refund_pending` flag only | Who refunds, through what tool, and how it is recorded |
 | Role matrix | Manager/receptionist/superadmin share access | Exact permissions per role |
-| Email delivery | SMTP unconfigured (`mail` transport) | Provider and credentials; test real OTP delivery |
+| Email delivery | Gmail SMTP verified locally with a real OTP email | Keep the App Password out of git; use server environment variables in production |
 | Live payment | Sandbox logic tested; no real webhook delivery observed | Complete a live PayMongo transaction end to end |
 | Stylist choice | Auto-assigned alphabetically | Keep auto-assignment or expose free stylists |
 
@@ -368,7 +369,7 @@ Retention: appointments, transactions, and audit logs are kept indefinitely for 
 
 - Unit/feature tests: `php vendor\bin\phpunit --no-coverage`.
 - Covered by automated tests: registration and login, OTP issuance/limits/expiry, verified booking gate, booking creation and slot conflicts, hold expiry, paid-row protection, cancellation and refund flag, late-payment reconciliation, idempotent webhook handling, webhook signature verification, status transitions, auto-completion of past bookings, customer data isolation, role restrictions.
-- Manual checks required before production: real SMTP delivery, live PayMongo checkout and webhook, backup/restore of `salon_db`, and browser verification on small screens.
+- Manual checks required before production: live PayMongo checkout and webhook, backup/restore of `salon_db`, and browser verification on small screens.
 
 ### 10.1 Traceability summary
 

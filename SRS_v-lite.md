@@ -69,7 +69,7 @@ Walk-ins, queue, check-in, multiple services per visit, rescheduling, customer-c
 
 ## Before production
 
-- Configure SMTP and test a real verification email.
+- SMTP configured locally; real OTP delivery verified. Keep the App Password out of git.
 - Complete a live PayMongo payment and webhook.
 - Test backup and restore of `salon_db`.
 - Check the main flows on a small phone.
