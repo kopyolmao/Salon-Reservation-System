@@ -1,0 +1,379 @@
+# LUMÉ Beauty Studio — Software Requirements Specification
+
+| | |
+|---|---|
+| Document version | 1.0 |
+| Date | 2026-11-16 |
+| System | Salon reservation system for LUMÉ Beauty Studio |
+| Codebase | `Salon-Reservation-System` |
+| Audience | Product owner, developers, testers, operators |
+
+This SRS describes the system as built and the rules it must keep. Requirements marked **(deferred)** are intentionally out of the current scope; see §9.
+
+---
+
+## 1. Introduction
+
+### 1.1 Purpose
+
+Define the functional and non-functional requirements of the LUMÉ Beauty Studio reservation platform: a web application where customers reserve appointment slots in advance, pay a deposit online, and manage their bookings, while salon staff view schedules and advance reservation states.
+
+### 1.2 Scope
+
+In scope:
+
+- Customer self-registration with email verification.
+- Public service catalog and advance booking at an exact start minute.
+- Automatic stylist assignment to the requested time.
+- 20% deposit payment through PayMongo.
+- Reservation lifecycle: hold, confirm, cancel, expire, complete.
+- Staff/stylist views of appointments, clients, staff, and services.
+- Audit logging of consequential actions.
+
+Out of scope: walk-ins, queue tickets, check-in, multi-service visits, rescheduling, customer-selected stylists, automatic refunds, marketing automation, and notification emails beyond verification codes.
+
+### 1.3 Definitions
+
+| Term | Meaning |
+|---|---|
+| Slot | A start minute plus the service duration, assigned to one stylist |
+| Hold | A `pending_payment` reservation whose slot is locked until `payment_expires_at` |
+| Deposit | 20% of the service price, required to confirm a reservation |
+| Balance | Service price minus deposit, settled in studio |
+| Stylist | User qualified for a service through `stylist_skills` and rostered through `stylist_schedules` |
+| Studio time | `Asia/Manila`; all stored dates and times are studio-local |
+| Active reservation | Status `pending_payment`, `confirmed`, or `in_progress`; blocks its slot |
+
+### 1.4 References
+
+- `BuildPhase.md` — implementation log, setup, and open items.
+- `app/Config/Routes.php` — route table.
+- `app/Services/ReservationService.php` — reservation state authority.
+- `app/Services/BookingService.php` — availability and booking.
+- `app/Services/VerificationService.php` — email verification codes.
+
+---
+
+## 2. Overall Description
+
+### 2.1 Product perspective
+
+A server-rendered PHP 8.2 application on CodeIgniter 4.7.4 with MySQL. It is a single-salon system: one studio, one service catalog, five roles, one timezone, one currency (PHP). Payments are delegated to PayMongo's hosted checkout; the system never stores card data.
+
+### 2.2 User classes and roles
+
+| Role | Description | Implemented capabilities |
+|---|---|---|
+| Guest | Not signed in | Landing page, login, registration |
+| Customer | Self-registered account | Verify email, book, pay deposit, view own bookings, cancel own eligible bookings |
+| Stylist | Service provider | View own appointments, search/filter them, move own `confirmed` → `in_progress` → `completed` |
+| Receptionist | Front desk | View all appointments, update any appointment status, view clients, staff, services |
+| Manager | Salon manager | Same as receptionist (permission matrix not yet differentiated) |
+| Superadmin | Owner | Same as manager; displayed as "Owner" |
+
+Customers can only reach their own appointments and payments. Every ownership check is enforced server-side, not by hiding UI.
+
+### 2.3 Operating environment
+
+- Web server: Apache/XAMPP in development; PHP 8.2.12.
+- Database: MySQL, database `salon_db` (tests use `salon_db_test`).
+- Browser: current evergreen desktop and mobile browsers; responsive layout down to 375px.
+- External services: PayMongo (checkout + webhooks), SMTP for verification email (configuration pending).
+- Timezone `Asia/Manila`; currency `PHP`.
+
+### 2.4 Design constraints
+
+- Reservations are advance-only. No walk-in, queue, or check-in flows.
+- One service per reservation.
+- Deposit is fixed at 20% of the service price; amounts are calculated server-side only.
+- Reservation state changes must go through `ReservationService`; controllers may not invent transitions.
+- Paid transactions must never be expired or silently refunded.
+- Every consequential action writes an audit record; audit failure must not roll back the action.
+- Stylist availability derives from skills, weekly schedule, approved time off, and existing active reservations.
+
+### 2.5 Assumptions
+
+- The salon operates one location.
+- Customers book for themselves only.
+- Staff have already been provisioned in the database; there is no staff management UI.
+- PayMongo credentials and webhook secret are supplied through environment configuration in production.
+
+---
+
+## 3. Functional Requirements
+
+### 3.1 Accounts and sessions
+
+| ID | Requirement |
+|---|---|
+| FR-A1 | The system shall let a guest register with first name, last name, email, mobile number, password, and password confirmation. |
+| FR-A2 | The system shall require a unique, valid email and a password of at least 8 characters. |
+| FR-A3 | The system shall assign the `customer` role to every self-registered account and hash passwords with `PASSWORD_DEFAULT`. |
+| FR-A4 | The system shall authenticate by email and password and regenerate the session ID on login and registration. |
+| FR-A5 | The system shall log out on request and destroy the session. |
+| FR-A6 | The system shall keep unverified customers signed in but restrict them to the verification page until the email is verified. |
+| FR-A7 | The system shall audit `account.registered`, `auth.login`, `auth.logout`, `account.email_verified`, and `account.email_changed`. |
+
+### 3.2 Email verification
+
+| ID | Requirement |
+|---|---|
+| FR-V1 | The system shall email a 6-digit verification code after registration. |
+| FR-V2 | The code shall expire 5 minutes after issue. |
+| FR-V3 | The code shall be stored only as a password hash and shall be single-use. |
+| FR-V4 | The system shall allow at most 5 verification attempts per code. |
+| FR-V5 | The system shall enforce a 60-second cooldown between resend requests. |
+| FR-V6 | The system shall allow at most 5 code requests per account and 20 per IP address in any 25-minute window. |
+| FR-V7 | Issuing a new code shall invalidate every previous unconsumed code for that account. |
+| FR-V8 | While unverified, a customer may correct the email address; corrections count toward the same request limits. |
+| FR-V9 | Booking and payment routes shall be blocked until `email_verified_at` is set. |
+| FR-V10 | Accounts created before verification existed shall be treated as verified. |
+| FR-V11 | In development only, the code may be written to the application log when mail transport is unavailable. |
+
+### 3.3 Service catalog
+
+| ID | Requirement |
+|---|---|
+| FR-S1 | The system shall list active services with name, duration, price, and required deposit. |
+| FR-S2 | The system shall reject booking requests for inactive services. |
+| FR-S3 | Staff shall view the service list read-only; service editing is not implemented. |
+
+### 3.4 Booking and availability
+
+| ID | Requirement |
+|---|---|
+| FR-B1 | A verified customer shall choose a service, a date (today or later), and an exact start time in minutes. |
+| FR-B2 | The system shall compute end time as start time plus the service duration. |
+| FR-B3 | A stylist shall be available only if: the stylist is active, qualified for the service, rostered on that weekday, not on approved leave, and the whole service fits inside the shift. |
+| FR-B4 | A stylist shall be unavailable if any active reservation overlaps `[start, end)`. Adjacent times (`end == next start`) are allowed. |
+| FR-B5 | The system shall assign the first available stylist in name order. |
+| FR-B6 | If the chosen stylist is taken between availability check and booking lock, the system shall try the next available stylist. |
+| FR-B7 | Booking shall create, in one transaction, a `pending_payment` appointment and an `unpaid` transaction with server-calculated total, 20% deposit, and remaining balance. |
+| FR-B8 | Booking shall set `payment_expires_at = now + 15 minutes`. |
+| FR-B9 | Booking shall generate a unique reference number (`BK` + date + random hex). |
+| FR-B10 | Times for today earlier than the current minute shall be rejected. |
+| FR-B11 | The system shall audit `appointment.created`. |
+
+### 3.5 Payments
+
+| ID | Requirement |
+|---|---|
+| FR-P1 | The payment page shall show service total, required deposit, remaining balance, reservation date/time, status, and deadline. |
+| FR-P2 | Checkout shall be created server-side with the deposit amount; the client shall not submit amounts. |
+| FR-P3 | Payment shall use PayMongo hosted checkout for card and e-wallet methods. |
+| FR-P4 | The system shall accept a payment only after verifying the webhook signature. |
+| FR-P5 | The system shall verify that paid amount equals the deposit and the currency is `PHP` before confirming. |
+| FR-P6 | Payment processing shall be idempotent: duplicate events and repeated reconciliation shall not double-confirm or double-record. |
+| FR-P7 | A verified deposit shall move the appointment to `confirmed`, set `confirmed_at`, clear `payment_expires_at`, and mark the transaction `deposit_paid`. |
+| FR-P8 | A paid transaction shall never be expired, even if the deadline passed. |
+| FR-P9 | Payment received after the hold expired shall be recorded; if the slot was reassigned, the transaction shall become `refund_pending` and the appointment shall not be confirmed. |
+| FR-P10 | The system shall audit `payment.deposit_recorded`, `payment.failed`, and `payment.refund_pending`. |
+| FR-P11 | Refunds shall be executed manually by the salon; the system only flags `refund_pending`. |
+
+### 3.6 Reservation lifecycle
+
+| ID | Requirement |
+|---|---|
+| FR-L1 | Appointment states shall be exactly: `pending_payment`, `confirmed`, `in_progress`, `completed`, `cancelled`, `expired`. |
+| FR-L2 | Allowed transitions shall be: `pending_payment → cancelled │ expired`; `confirmed → in_progress │ cancelled`; `in_progress → completed`; all other transitions rejected. |
+| FR-L3 | `markDepositPaid` shall be the only path to `confirmed`. |
+| FR-L4 | Unpaid holds shall expire when `payment_expires_at` passes; expiry shall release the slot and mark the transaction `expired`. |
+| FR-L5 | Expiry processing on page requests shall skip rows with an open PayMongo checkout session; the scheduled command shall reconcile those rows before releasing them. |
+| FR-L6 | A customer may cancel only their own `pending_payment` or `confirmed` reservation, and only before the appointment date. |
+| FR-L7 | Cancelling a paid reservation shall set the transaction to `refund_pending`. |
+| FR-L8 | Active reservations (`pending_payment`, `confirmed`, `in_progress`) shall block their slot; `completed`, `cancelled`, and `expired` shall not. |
+| FR-L9 | A `confirmed` or `in_progress` reservation whose end time has passed shall be completed automatically on page requests or by the scheduled command. |
+| FR-L10 | Every state change shall be audited with `appointment.status_changed`, `appointment.cancelled`, or `appointment.expired`. |
+
+### 3.7 Staff operations
+
+| ID | Requirement |
+|---|---|
+| FR-O1 | Staff dashboard shall show today's appointment count, confirmed count, pending count, deposits collected today, today's schedule (up to 6), and top services by booking count. |
+| FR-O2 | The appointment list shall support text search over customer name, email, and service name, plus status filter, capped at 50 rows. |
+| FR-O3 | Stylists shall see only their own appointments. |
+| FR-O4 | Staff shall update appointment status through `ReservationService`; clients shall not receive a status-change form. |
+| FR-O5 | A stylist may only update their own appointments and only to `in_progress` or `completed`. |
+| FR-O6 | Receptionist, manager, and superadmin may update any appointment within allowed transitions. |
+| FR-O7 | Clients, staff, and services lists shall be read-only and role-restricted. |
+
+### 3.8 Customer self-service
+
+| ID | Requirement |
+|---|---|
+| FR-C1 | A customer dashboard shall show the next upcoming appointment, deposits due, and the 5 most recent bookings. |
+| FR-C2 | "My Bookings" shall list only the signed-in customer's reservations. |
+| FR-C3 | Payment and confirmation pages shall be reachable only by the owning customer; another customer's payment ID returns 404 and another customer's confirmation redirects away without exposing data. |
+| FR-C4 | The customer shall see a verification banner until the email is verified. |
+
+### 3.9 Audit
+
+| ID | Requirement |
+|---|---|
+| FR-U1 | The system shall store actor, action, entity type, entity ID, metadata, IP address, and timestamp for audited actions. |
+| FR-U2 | Audit writes shall never roll back or block the business action; failures shall be logged. |
+
+### 3.10 Notifications
+
+| ID | Requirement |
+|---|---|
+| FR-N1 | The only outbound email currently required is the verification code. Booking, payment, reminder, and cancellation emails are **(deferred)**. |
+
+---
+
+## 4. Business Rules
+
+| ID | Rule |
+|---|---|
+| BR-1 | Advance reservations only; no walk-ins or same-visit queueing. |
+| BR-2 | One service per reservation. |
+| BR-3 | Deposit is 20% of the service price; balance is paid in studio. |
+| BR-4 | A slot is held for 15 minutes from booking creation. Architecture target is 15 + 2 grace minutes; grace is not implemented. |
+| BR-5 | Paid reservations are never expired automatically. |
+| BR-6 | Cancelled or late paid deposits become `refund_pending`; no automatic refunds. |
+| BR-7 | The system assigns stylists; customers choose time, not stylist. |
+| BR-8 | Start times may be any minute, but the whole service must fit the stylist's shift. |
+| BR-9 | Studio time is `Asia/Manila` for all dates, times, and deadlines. |
+| BR-10 | Staff accounts are provisioned out of band; self-registration always creates customers. |
+| BR-11 | Service and staff data changes are not exposed in the UI; list pages are read-only. |
+
+---
+
+## 5. Non-Functional Requirements
+
+### 5.1 Security
+
+| ID | Requirement |
+|---|---|
+| NFR-SEC1 | All state-changing web forms shall be CSRF-protected. |
+| NFR-SEC2 | The PayMongo webhook shall be exempt from session and CSRF checks and authenticated by HMAC signature. |
+| NFR-SEC3 | Passwords and verification codes shall be stored as hashes, never plaintext. |
+| NFR-SEC4 | Authorization shall be enforced by route filters (`auth`, `role:*`, `verified`) plus ownership checks in queries. |
+| NFR-SEC5 | Verification rate limits shall be enforced server-side per account and per IP. |
+| NFR-SEC6 | Payment amounts and currency shall be validated against server-calculated values. |
+| NFR-SEC7 | The application shall never handle or store card details. |
+
+### 5.2 Reliability and data integrity
+
+| ID | Requirement |
+|---|---|
+| NFR-R1 | Booking, payment reconciliation, and expiry shall be transactional; partial writes are not acceptable. |
+| NFR-R2 | Slot conflicts shall be resolved with row locks (`FOR UPDATE`) and rechecked before insert. |
+| NFR-R3 | Webhook handling shall be idempotent via payment state and a unique `payment_events.event_id`. |
+| NFR-R4 | Audit failure shall be logged without undoing the audited action. |
+
+### 5.3 Usability and accessibility
+
+| ID | Requirement |
+|---|---|
+| NFR-U1 | Primary flows shall be usable on a 375px viewport and with keyboard only. |
+| NFR-U2 | Status shall never be conveyed by color alone; each pill carries a text label. |
+| NFR-U3 | Times shall be labeled as studio time where confusion is possible. |
+| NFR-U4 | Destructive actions (cancel) shall state their consequence before submission. |
+
+### 5.4 Performance (targets, not measured)
+
+| ID | Requirement |
+|---|---|
+| NFR-P1 | Page responses should stay under 2 seconds on the salon's local network. |
+| NFR-P2 | Availability queries should stay indexed by date and stylist; appointments list is capped at 50 rows. |
+
+### 5.5 Maintainability
+
+| ID | Requirement |
+|---|---|
+| NFR-M1 | Reservation rules shall live in `ReservationService`; booking rules in `BookingService`. |
+| NFR-M2 | Controllers shall orchestrate, not encode domain rules. |
+| NFR-M3 | Schema changes shall ship as migrations. |
+| NFR-M4 | The project shall avoid dependencies that the framework or PHP standard library already provide. |
+
+---
+
+## 6. External Interfaces
+
+### 6.1 PayMongo
+
+- Outbound: create checkout sessions with server-calculated deposit amount (PHP).
+- Inbound: `POST /api/webhooks/paymongo`, authenticated by `Paymongo-Signature` HMAC over timestamp and raw body.
+- Return: customer returns to `GET /payments/{id}/return`, which reconciles the session before showing status.
+- Idempotency: unique event IDs, paid-state short circuit, amount/currency checks.
+
+### 6.2 Email
+
+- Verification codes are sent through CodeIgniter's email service.
+- Current configuration defaults to PHP `mail`; production shall use authenticated SMTP.
+- Delivery failure surfaces as an error to the user and does not create an unverified account twice.
+
+### 6.3 Browser
+
+- Server-rendered HTML, one shared stylesheet, one small script for menu, filters, form-submit locking, and the topbar clock.
+- No client-side framework or build step.
+
+---
+
+## 7. Data Requirements
+
+| Table | Purpose | Key constraints |
+|---|---|---|
+| `users` | Accounts and roles | unique email; roles `superadmin`, `manager`, `receptionist`, `stylist`, `customer`; `email_verified_at` |
+| `services` | Catalog | unique slug; duration and price drive booking and deposit |
+| `stylist_skills` | Qualification | stylist × service |
+| `stylist_schedules` | Weekly roster | stylist, weekday, shift start/end, working flag |
+| `time_off_requests` | Leave | approved leave removes stylist for covered dates |
+| `appointments` | Reservations | unique reference; status enum; date/time; `payment_expires_at`; lifecycle timestamps |
+| `transactions` | Money per appointment | total, 20% deposit, balance, payment status, PayMongo IDs, paid_at |
+| `payment_attempts` | Checkout sessions | unique session ID, amount, status |
+| `payment_events` | Webhook log | unique `event_id` for idempotency |
+| `email_verifications` | OTP codes | hashed code, attempts, expiry, consumed_at, IP |
+| `audit_logs` | Action trail | actor, action, entity, metadata, IP, timestamp |
+
+Retention: appointments, transactions, and audit logs are kept indefinitely for the salon's records. Verification rows are retained for rate-limit accounting.
+
+---
+
+## 8. Out of Scope (Current Release)
+
+- Walk-ins, queue tickets, check-in.
+- Multiple services per visit, add-ons, packages.
+- Rescheduling; customers cancel and rebook.
+- Customer-selected stylist.
+- No-show status and dispute handling.
+- Automatic refunds and refund execution UI.
+- Reminder, confirmation, and marketing emails.
+- Staff schedule/time-off management UI.
+- Service, staff, and client CRUD.
+- Reports, exports, and analytics beyond the dashboard summary.
+- Differentiated owner/manager/receptionist permission matrix.
+- Multi-location and multi-currency.
+
+---
+
+## 9. Known Gaps and Open Decisions
+
+| Item | Current state | Decision needed |
+|---|---|---|
+| Hold grace | 15 minutes enforced | Adopt 17-minute (15 + 2) maximum or drop it from the architecture |
+| No-show | Past active reservations auto-complete | Add `no_show` state and policy, or accept auto-complete |
+| Refund procedure | `refund_pending` flag only | Who refunds, through what tool, and how it is recorded |
+| Role matrix | Manager/receptionist/superadmin share access | Exact permissions per role |
+| Email delivery | SMTP unconfigured (`mail` transport) | Provider and credentials; test real OTP delivery |
+| Live payment | Sandbox logic tested; no real webhook delivery observed | Complete a live PayMongo transaction end to end |
+| Stylist choice | Auto-assigned alphabetically | Keep auto-assignment or expose free stylists |
+| Exact-minute booking | Any minute accepted | Whether to restrict to a 5/15-minute grid for calendar readability |
+
+---
+
+## 10. Acceptance and Verification
+
+- Unit/feature tests: `php vendor\bin\phpunit --no-coverage`.
+- Covered by automated tests: registration and login, OTP issuance/limits/expiry, verified booking gate, booking creation and slot conflicts, hold expiry, paid-row protection, cancellation and refund flag, late-payment reconciliation, idempotent webhook handling, webhook signature verification, status transitions, auto-completion of past bookings, customer data isolation, role restrictions.
+- Manual checks required before production: real SMTP delivery, live PayMongo checkout and webhook, backup/restore of `salon_db`, and browser verification on small screens.
+
+### 10.1 Traceability summary
+
+| Requirement group | Primary implementation | Primary tests |
+|---|---|---|
+| Accounts, verification | `Auth\*`, `VerificationService`, `VerifiedFilter` | `EmailVerificationTest`, `VerifiedBookingAccessTest` |
+| Booking, availability | `BookingService`, `Customer\BookingController` | `BookingServiceTest` |
+| Lifecycle, payments | `ReservationService`, `PayMongoService`, `PayMongoWebhook` | `ReservationLifecycleTest` (states, expiry, reconciliation, webhook signature, idempotency) |
+| Ownership and roles | `RoleFilter`, `AuthFilter`, controller queries | `BookingServiceTest`, lifecycle and verification suites |
