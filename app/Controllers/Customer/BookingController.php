@@ -46,12 +46,18 @@ class BookingController extends BaseController
             $time = '';
         }
 
+        $bookings = new BookingService();
+        $stylists = $time === '' ? [] : $bookings->availableStylists((int) $service['id'], $date, $time);
+
         return view('booking/show', [
             'title' => 'Book ' . $service['name'],
             'service' => $service,
             'date' => $date,
             'time' => $time,
-            'stylists' => $time === '' ? [] : (new BookingService())->availableStylists((int) $service['id'], $date, $time),
+            'stylists' => $stylists,
+            'next' => $time !== '' && $stylists === []
+                ? $bookings->nextAvailableTime((int) $service['id'], $date, $time)
+                : null,
         ]);
     }
 

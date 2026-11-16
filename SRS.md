@@ -153,6 +153,7 @@ Customers can only reach their own appointments and payments. Every ownership ch
 | FR-B9 | Booking shall generate a unique reference number (`BK` + date + random hex). |
 | FR-B10 | Times for today earlier than the current minute shall be rejected. |
 | FR-B11 | The system shall audit `appointment.created`. |
+| FR-B12 | The page shall re-check availability when the date or time changes, and when no stylist is free it shall suggest the next free start minute on that date. |
 
 ### 3.5 Payments
 

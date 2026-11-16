@@ -16,7 +16,7 @@
     <li class="flow-step"><span>3</span> Confirm</li>
 </ol>
 
-<form class="panel date-bar" method="get" action="<?= site_url('book/' . $service['id']) ?>">
+<form id="availabilityForm" class="panel date-bar" method="get" action="<?= site_url('book/' . $service['id']) ?>">
     <div class="form-group">
         <label for="date">Appointment date</label>
         <input type="date" id="date" name="date" value="<?= esc($date) ?>" min="<?= esc(date('Y-m-d')) ?>" required>
@@ -46,7 +46,12 @@
                 <div class="empty-state">
                     <span class="empty-icon"><?= icon('calendar') ?></span>
                     <strong>No stylist free at <?= esc($time) ?></strong>
-                    <p>Every qualified stylist is booked or off at that time. Try another minute.</p>
+                    <p>Every qualified stylist is booked or off at that time.</p>
+                    <?php if ($next): ?>
+                        <p><a class="text-btn" href="<?= site_url('book/' . $service['id'] . '?date=' . urlencode($date) . '&time=' . urlencode($next)) ?>">Next free start: <?= esc($next) ?></a></p>
+                    <?php else: ?>
+                        <p>No room left on this date. Try another day.</p>
+                    <?php endif ?>
                 </div>
             <?php else: ?>
                 <div class="panel-header">

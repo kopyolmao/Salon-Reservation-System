@@ -165,6 +165,23 @@ final class BookingServiceTest extends CIUnitTestCase
         (new BookingService())->bookAt($this->insertCustomer(), $this->serviceId, $this->date, '10:30');
     }
 
+    public function testNextAvailableTimeSkipsBlockedRun(): void
+    {
+        $this->insertAppointment('10:00:00', '11:00:00');
+
+        $this->assertSame(
+            '11:00',
+            (new BookingService())->nextAvailableTime($this->serviceId, $this->date, '10:30')
+        );
+    }
+
+    public function testNextAvailableTimeReturnsNullWhenShiftIsFull(): void
+    {
+        $this->insertAppointment('09:00:00', '12:00:00');
+
+        $this->assertNull((new BookingService())->nextAvailableTime($this->serviceId, $this->date, '09:00'));
+    }
+
     private function insertCustomer(): int
     {
         $now = date('Y-m-d H:i:s');

@@ -49,22 +49,15 @@ class BookingService
      */
     public function availableStylists(int $serviceId, string $date, string $startTime): array
     {
-        $service = $this->services->find($serviceId);
+        $service = $this->serviceForBooking($serviceId, $date);
 
-        if (! $service || ! (int) $service['is_active'] || ! $this->isValidDate($date) || $date < date('Y-m-d')) {
-            return [];
-        }
-
-        $duration = (int) $service['duration_minutes'];
-
-        if ($duration <= 0 || ! preg_match('/^\d{1,2}:\d{2}(:\d{2})?$/', $startTime)) {
+        if ($service === null || ! preg_match('/^\d{1,2}:\d{2}(:\d{2})?$/', $startTime)) {
             return [];
         }
 
         $start = $this->toMinutes($startTime);
-        $end = $start + $duration;
 
-        if ($end > 24 * 60) {
+        if ($start + (int) $service['duration_minutes'] > 24 * 60) {
             return [];
         }
 
@@ -79,26 +72,45 @@ class BookingService
         }
 
         $appointments = $this->getActiveAppointments(array_column($stylists, 'stylist_id'), $date);
-        $available = [];
 
-        foreach ($stylists as $stylist) {
-            $stylistId = (int) $stylist['stylist_id'];
+        return $this->freeStylists($stylists, $appointments, $start, (int) $service['duration_minutes']);
+    }
 
-            if ($start < $this->toMinutes($stylist['start_time']) || $end > $this->toMinutes($stylist['end_time'])) {
-                continue;
-            }
+    /**
+     * First minute at or after $startTime where at least one stylist is free,
+     * or null when the shift has no room left. Used when a chosen time is taken.
+     */
+    public function nextAvailableTime(int $serviceId, string $date, string $startTime): ?string
+    {
+        $service = $this->serviceForBooking($serviceId, $date);
 
-            if ($this->overlaps($start, $end, $appointments[$stylistId] ?? [])) {
-                continue;
-            }
-
-            $available[] = [
-                'stylist_id' => $stylistId,
-                'stylist_name' => $stylist['first_name'] . ' ' . $stylist['last_name'],
-            ];
+        if ($service === null || ! preg_match('/^\d{1,2}:\d{2}(:\d{2})?$/', $startTime)) {
+            return null;
         }
 
-        return $available;
+        $duration = (int) $service['duration_minutes'];
+        $from = $this->toMinutes($startTime);
+
+        if ($date === date('Y-m-d')) {
+            $from = max($from, (int) date('G') * 60 + (int) date('i'));
+        }
+
+        $stylists = $this->getCandidateStylists($serviceId, $date);
+
+        if ($stylists === []) {
+            return null;
+        }
+
+        $appointments = $this->getActiveAppointments(array_column($stylists, 'stylist_id'), $date);
+        $latestEnd = max(array_map(fn (array $stylist): int => $this->toMinutes($stylist['end_time']), $stylists));
+
+        for ($minute = $from; $minute + $duration <= $latestEnd; $minute++) {
+            if ($this->freeStylists($stylists, $appointments, $minute, $duration) !== []) {
+                return $this->formatMinutes($minute);
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -293,6 +305,50 @@ class BookingService
         }
 
         throw $last;
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function serviceForBooking(int $serviceId, string $date): ?array
+    {
+        $service = $this->services->find($serviceId);
+
+        if (! $service || ! (int) $service['is_active'] || (int) $service['duration_minutes'] <= 0) {
+            return null;
+        }
+
+        return $this->isValidDate($date) && $date >= date('Y-m-d') ? $service : null;
+    }
+
+    /**
+     * @param list<array<string, mixed>> $stylists
+     * @param array<int, list<array<string, mixed>>> $appointments
+     *
+     * @return list<array{stylist_id: int, stylist_name: string}>
+     */
+    private function freeStylists(array $stylists, array $appointments, int $start, int $duration): array
+    {
+        $free = [];
+
+        foreach ($stylists as $stylist) {
+            $stylistId = (int) $stylist['stylist_id'];
+
+            if ($start < $this->toMinutes($stylist['start_time']) || $start + $duration > $this->toMinutes($stylist['end_time'])) {
+                continue;
+            }
+
+            if ($this->overlaps($start, $start + $duration, $appointments[$stylistId] ?? [])) {
+                continue;
+            }
+
+            $free[] = [
+                'stylist_id' => $stylistId,
+                'stylist_name' => $stylist['first_name'] . ' ' . $stylist['last_name'],
+            ];
+        }
+
+        return $free;
     }
 
     /**

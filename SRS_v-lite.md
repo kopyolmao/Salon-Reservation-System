@@ -23,7 +23,7 @@ Customers can only ever see their own records.
 2. Enter the 6-digit code sent by email (valid 5 minutes).
 3. Pick a service.
 4. Pick a date and an exact start time (any minute).
-5. System finds stylists free for the whole service and assigns the first one.
+5. System finds stylists free for the whole service and assigns the first one. Changing the date or time re-checks automatically, and a taken time shows the next free start.
 6. Reservation is held for 15 minutes while the deposit is unpaid.
 7. Pay 20% deposit on PayMongo. Webhook confirms the payment, booking becomes Confirmed.
 8. Visit the salon; staff mark the service In Progress, then Completed.

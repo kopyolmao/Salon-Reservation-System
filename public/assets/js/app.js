@@ -37,6 +37,14 @@
         filter.addEventListener('change', function () { filter.form.submit(); });
     }
 
+    var availabilityForm = document.getElementById('availabilityForm');
+    if (availabilityForm) {
+        var pickers = availabilityForm.querySelectorAll('input[type="date"], input[type="time"]');
+        Array.prototype.forEach.call(pickers, function (input) {
+            input.addEventListener('change', function () { availabilityForm.requestSubmit(); });
+        });
+    }
+
     var passwordToggles = document.querySelectorAll('.auth-password-toggle');
     Array.prototype.forEach.call(passwordToggles, function (button) {
         var field = button.parentNode.querySelector('input');
