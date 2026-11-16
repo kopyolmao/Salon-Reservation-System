@@ -64,12 +64,19 @@ class BookingController extends BaseController
             $time = '';
         }
 
+        $months = [];
+
+        foreach ($dates as $option) {
+            $months[substr($option['date'], 0, 7)] = $option['month'];
+        }
+
         return view('booking/show', [
             'title' => 'Book ' . $service['name'],
             'service' => $service,
             'date' => $date,
             'time' => $time,
             'dates' => $dates,
+            'months' => $months,
             'times' => $times,
             'hasOpenTimes' => $openTimes !== [],
         ]);

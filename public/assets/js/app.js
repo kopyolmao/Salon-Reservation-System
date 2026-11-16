@@ -110,7 +110,48 @@
 
             chip.classList.add('is-selected');
             chip.setAttribute('aria-current', 'date');
+            setActiveMonth(chip.dataset.month);
         };
+
+        var dateTrack = document.getElementById('dateTrack');
+        var monthTabs = document.querySelectorAll('.month-tab');
+        var setActiveMonth = function (key) {
+            Array.prototype.forEach.call(monthTabs, function (tab) {
+                var active = tab.dataset.month === key;
+                tab.classList.toggle('is-active', active);
+
+                if (active) {
+                    tab.setAttribute('aria-current', 'true');
+                } else {
+                    tab.removeAttribute('aria-current');
+                }
+            });
+        };
+
+        Array.prototype.forEach.call(monthTabs, function (tab) {
+            tab.addEventListener('click', function () {
+                if (!dateTrack) {
+                    return;
+                }
+
+                var first = dateTrack.querySelector('a.day-chip[data-month="' + tab.dataset.month + '"]');
+
+                if (first) {
+                    dateTrack.scrollLeft += first.getBoundingClientRect().left - dateTrack.getBoundingClientRect().left - 2;
+                    first.click();
+                    return;
+                }
+
+                var chip = dateTrack.querySelector('[data-month="' + tab.dataset.month + '"]');
+
+                if (!chip) {
+                    return;
+                }
+
+                dateTrack.scrollLeft += chip.getBoundingClientRect().left - dateTrack.getBoundingClientRect().left - 2;
+                setActiveMonth(tab.dataset.month);
+            });
+        });
 
         Array.prototype.forEach.call(bookingForm.querySelectorAll('.day-chip[data-times-url]'), function (chip) {
             chip.addEventListener('click', function (event) {

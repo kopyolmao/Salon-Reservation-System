@@ -8,7 +8,7 @@ use RuntimeException;
 class BookingService
 {
     public const SLOT_MINUTES = 15;
-    public const DATE_WINDOW_DAYS = 14;
+    public const DATE_WINDOW_DAYS = 60; // shortcut: fixed booking horizon; paginate when further-out bookings are required.
 
     private const ACTIVE_STATUSES = ['pending_payment', 'confirmed', 'in_progress'];
     private const DEPOSIT_PERCENTAGE = 20.00;
@@ -80,7 +80,7 @@ class BookingService
     }
 
     /**
-     * The next 14 days, each flagged with whether any start time is free.
+     * The next 60 days, each flagged with whether any start time is free.
      *
      * @return list<array{date: string, weekday: string, day: string, month: string, available: bool}>
      */

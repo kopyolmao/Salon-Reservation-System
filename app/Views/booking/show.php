@@ -4,6 +4,7 @@
 <?php
 $selectedLabel = $time === '' ? '' : date('g:i A', strtotime($date . ' ' . $time));
 $endLabel = $time === '' ? '' : date('g:i A', strtotime($date . ' ' . $time) + (int) $service['duration_minutes'] * 60);
+$activeMonth = date('Y-m', strtotime($date));
 ?>
 <div class="page-heading">
     <div>
@@ -31,7 +32,7 @@ $endLabel = $time === '' ? '' : date('g:i A', strtotime($date . ' ' . $time) + (
                 <div class="carousel-head">
                     <div>
                         <span class="eyebrow">DATE</span>
-                        <h3>Next 14 days</h3>
+                        <h3>Choose a date</h3>
                     </div>
                     <div class="carousel-actions">
                         <button class="carousel-arrow" type="button" data-carousel="dateTrack" data-dir="prev" aria-label="Earlier dates"><?= icon('chevron-left') ?></button>
@@ -39,16 +40,22 @@ $endLabel = $time === '' ? '' : date('g:i A', strtotime($date . ' ' . $time) + (
                     </div>
                 </div>
 
+                <div class="month-tabs" aria-label="Jump to month">
+                    <?php foreach ($months as $key => $label): ?>
+                        <button class="month-tab<?= $key === $activeMonth ? ' is-active' : '' ?>" type="button" data-month="<?= esc($key, 'attr') ?>"<?= $key === $activeMonth ? ' aria-current="true"' : '' ?>><?= esc($label) ?></button>
+                    <?php endforeach ?>
+                </div>
+
                 <div class="carousel" id="dateTrack">
                     <?php foreach ($dates as $day): ?>
                         <?php if ($day['available']): ?>
-                            <a class="day-chip<?= $day['date'] === $date ? ' is-selected' : '' ?>" href="<?= site_url('book/' . $service['id'] . '?date=' . $day['date']) ?>" data-times-url="<?= esc(site_url('book/' . $service['id'] . '/times?date=' . $day['date']), 'attr') ?>" data-summary="<?= esc(date('l, F j, Y', strtotime($day['date'])), 'attr') ?>"<?= $day['date'] === $date ? ' aria-current="date"' : '' ?>>
+                            <a class="day-chip<?= $day['date'] === $date ? ' is-selected' : '' ?>" href="<?= site_url('book/' . $service['id'] . '?date=' . $day['date']) ?>" data-month="<?= esc(substr($day['date'], 0, 7), 'attr') ?>" data-times-url="<?= esc(site_url('book/' . $service['id'] . '/times?date=' . $day['date']), 'attr') ?>" data-summary="<?= esc(date('l, F j, Y', strtotime($day['date'])), 'attr') ?>"<?= $day['date'] === $date ? ' aria-current="date"' : '' ?>>
                                 <span><?= esc($day['weekday']) ?></span>
                                 <strong><?= esc($day['day']) ?></strong>
                                 <span><?= esc($day['month']) ?></span>
                             </a>
                         <?php else: ?>
-                            <span class="day-chip is-disabled" aria-disabled="true" title="No open times">
+                            <span class="day-chip is-disabled" data-month="<?= esc(substr($day['date'], 0, 7), 'attr') ?>" aria-disabled="true" title="No open times">
                                 <span><?= esc($day['weekday']) ?></span>
                                 <strong><?= esc($day['day']) ?></strong>
                                 <span><?= esc($day['month']) ?></span>

@@ -1767,6 +1767,35 @@ h4 {
   font-size: 18px;
 }
 
+.month-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 10px;
+  overflow-x: auto;
+}
+
+.month-tab {
+  padding: 5px 12px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.month-tab:hover {
+  color: var(--espresso);
+}
+
+.month-tab.is-active {
+  border-color: var(--border);
+  background: var(--cream);
+  color: var(--espresso);
+}
+
 .carousel-actions {
   display: flex;
   gap: 6px;
