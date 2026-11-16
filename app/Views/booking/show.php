@@ -31,7 +31,7 @@ $endLabel = $time === '' ? '' : date('g:i A', strtotime($date . ' ' . $time) + (
                 <div class="carousel-head">
                     <div>
                         <span class="eyebrow">DATE</span>
-                        <h3><?= esc(date('F Y', strtotime($date))) ?></h3>
+                        <h3>Next 14 days</h3>
                     </div>
                     <div class="carousel-actions">
                         <button class="carousel-arrow" type="button" data-carousel="dateTrack" data-dir="prev" aria-label="Earlier dates"><?= icon('chevron-left') ?></button>
@@ -42,7 +42,7 @@ $endLabel = $time === '' ? '' : date('g:i A', strtotime($date . ' ' . $time) + (
                 <div class="carousel" id="dateTrack">
                     <?php foreach ($dates as $day): ?>
                         <?php if ($day['available']): ?>
-                            <a class="day-chip<?= $day['date'] === $date ? ' is-selected' : '' ?>" href="<?= site_url('book/' . $service['id'] . '?date=' . $day['date']) ?>"<?= $day['date'] === $date ? ' aria-current="date"' : '' ?>>
+                            <a class="day-chip<?= $day['date'] === $date ? ' is-selected' : '' ?>" href="<?= site_url('book/' . $service['id'] . '?date=' . $day['date']) ?>" data-times-url="<?= esc(site_url('book/' . $service['id'] . '/times?date=' . $day['date']), 'attr') ?>" data-summary="<?= esc(date('l, F j, Y', strtotime($day['date'])), 'attr') ?>"<?= $day['date'] === $date ? ' aria-current="date"' : '' ?>>
                                 <span><?= esc($day['weekday']) ?></span>
                                 <strong><?= esc($day['day']) ?></strong>
                                 <span><?= esc($day['month']) ?></span>
@@ -58,42 +58,21 @@ $endLabel = $time === '' ? '' : date('g:i A', strtotime($date . ' ' . $time) + (
                 </div>
             </section>
 
-            <section class="panel">
-                <div class="carousel-head">
-                    <div>
-                        <span class="eyebrow">START TIME</span>
-                        <h3><?= esc(date('l, F j', strtotime($date))) ?></h3>
-                    </div>
-                    <?php if ($times !== []): ?>
-                        <div class="carousel-actions">
-                            <button class="carousel-arrow" type="button" data-carousel="timeTrack" data-dir="prev" aria-label="Earlier times"><?= icon('chevron-left') ?></button>
-                            <button class="carousel-arrow" type="button" data-carousel="timeTrack" data-dir="next" aria-label="Later times"><?= icon('chevron-right') ?></button>
-                        </div>
-                    <?php endif ?>
-                </div>
-
-                <?php if ($times === []): ?>
-                    <p class="muted-note">No stylist is rostered for this service on this date. Choose another day.</p>
-                <?php elseif (! $hasOpenTimes): ?>
-                    <p class="muted-note">No open times left on this date. Choose another day.</p>
-                <?php else: ?>
-                    <div class="carousel" id="timeTrack" role="radiogroup" aria-label="Start time">
-                        <?php foreach ($times as $option): ?>
-                            <label class="time-chip<?= $option['available'] ? '' : ' is-disabled' ?>">
-                                <input type="radio" name="time" value="<?= esc($option['time'], 'attr') ?>" data-label="<?= esc($option['label'], 'attr') ?>" data-end="<?= esc(date('g:i A', strtotime($date . ' ' . $option['time']) + (int) $service['duration_minutes'] * 60), 'attr') ?>"<?= $option['available'] ? ' required' : ' disabled' ?><?= $option['time'] === $time ? ' checked' : '' ?>>
-                                <span><?= esc($option['label']) ?></span>
-                            </label>
-                        <?php endforeach ?>
-                    </div>
-                    <p class="muted-note">Greyed times are taken, past, or too short for the <?= esc($service['duration_minutes']) ?>-minute service. Times are studio time (Asia/Manila).</p>
-                <?php endif ?>
+            <section class="panel" id="timePanel" aria-live="polite">
+                <?= $this->include('booking/_time_panel', [
+                    'service' => $service,
+                    'date' => $date,
+                    'time' => $time,
+                    'times' => $times,
+                    'hasOpenTimes' => $hasOpenTimes,
+                ]) ?>
             </section>
         </div>
 
         <aside class="panel booking-summary">
             <span class="eyebrow">SUMMARY</span>
             <h3><?= esc($service['name']) ?></h3>
-            <p class="row-muted"><?= esc(date('l, F j, Y', strtotime($date))) ?></p>
+            <p class="row-muted" data-summary-date><?= esc(date('l, F j, Y', strtotime($date))) ?></p>
             <p class="row-muted" data-selected-time><?= $time === '' ? 'No time selected' : esc($selectedLabel) ?></p>
             <p class="summary-end" data-ends-at<?= $time === '' ? ' hidden' : '' ?>><?= $time === '' ? '' : 'Ends at ' . esc($endLabel) ?></p>
 

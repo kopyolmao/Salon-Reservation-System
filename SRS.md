@@ -154,6 +154,7 @@ Customers can only reach their own appointments and payments. Every ownership ch
 | FR-B10 | Start times for today that have already passed shall not be offered. |
 | FR-B11 | The system shall audit `appointment.created`. |
 | FR-B12 | Dates with no free start time and times that are past, taken, or too short for the whole service shall be disabled and visibly grayed out; the page shall select the first available date by default. |
+| FR-B13 | With JavaScript enabled, choosing a date shall fetch and replace only the time panel, the selected date state, and the summary date without reloading the page; the same links shall fall back to a full page load without JavaScript. |
 
 ### 3.5 Payments
 

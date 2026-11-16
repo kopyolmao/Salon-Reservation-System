@@ -1947,6 +1947,11 @@ h4 {
   color: var(--muted);
 }
 
+#timePanel[aria-busy="true"] {
+  opacity: 0.55;
+  transition: opacity 0.15s var(--ease);
+}
+
 .form-group {
   display: grid;
   gap: 6px;

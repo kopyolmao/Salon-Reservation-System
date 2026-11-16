@@ -28,6 +28,7 @@ $routes->get('staff', 'Staff::index', ['filter' => ['auth', 'role:superadmin,man
 
 $routes->get('book', 'Customer\BookingController::index', ['filter' => ['auth', 'role:customer', 'verified']]);
 $routes->get('book/confirmation/(:num)', 'Customer\BookingController::confirmation/$1', ['filter' => ['auth', 'role:customer', 'verified']]);
+$routes->get('book/(:num)/times', 'Customer\BookingController::times/$1', ['filter' => ['auth', 'role:customer', 'verified']]);
 $routes->get('book/(:num)', 'Customer\BookingController::show/$1', ['filter' => ['auth', 'role:customer', 'verified']]);
 $routes->post('book', 'Customer\BookingController::create', ['filter' => ['auth', 'role:customer', 'verified']]);
 $routes->post('appointments/(:num)/cancel', 'Customer\BookingController::cancel/$1', ['filter' => ['auth', 'role:customer', 'verified']]);

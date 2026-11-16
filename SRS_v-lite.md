@@ -22,7 +22,7 @@ Customers can only ever see their own records.
 1. Register with name, email, mobile, password.
 2. Enter the 6-digit code sent by email (valid 5 minutes).
 3. Pick a service.
-4. Pick a date from a 14-day strip and a time from 15-minute steps. Unavailable dates and times are grayed out and cannot be chosen.
+4. Pick a date from a 14-day strip and a time from 15-minute steps. Unavailable dates and times are grayed out and cannot be chosen. Choosing a date updates the time list in place, without reloading the page.
 5. System finds stylists free for the whole service and assigns the first one.
 6. Reservation is held for 15 minutes while the deposit is unpaid.
 7. Pay 20% deposit on PayMongo. Webhook confirms the payment, booking becomes Confirmed.

@@ -75,6 +75,31 @@ class BookingController extends BaseController
         ]);
     }
 
+    public function times($serviceId = null)
+    {
+        $service = (new ServiceModel())->where('is_active', 1)->find((int) $serviceId);
+
+        if (! $service) {
+            return $this->response->setStatusCode(404);
+        }
+
+        $date = (string) ($this->request->getGet('date') ?? '');
+
+        if (! $this->isValidDate($date) || $date < date('Y-m-d')) {
+            return $this->response->setStatusCode(400);
+        }
+
+        $times = (new BookingService())->timeOptions((int) $service['id'], $date);
+
+        return view('booking/_time_panel', [
+            'service' => $service,
+            'date' => $date,
+            'time' => '',
+            'times' => $times,
+            'hasOpenTimes' => in_array(true, array_column($times, 'available'), true),
+        ]);
+    }
+
     public function create()
     {
         if (! $this->validate([
