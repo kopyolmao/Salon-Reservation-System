@@ -51,60 +51,60 @@
         </div>
     </div>
 
-    <div class="auth-field">
-        <label for="email">Email address</label>
+    <div class="auth-field auth-field-float">
         <input
             class="auth-input"
             type="email"
             id="email"
             name="email"
             value="<?= esc(old('email')) ?>"
-            placeholder="Enter your email"
+            placeholder=" "
             autocomplete="email"
             inputmode="email"
             spellcheck="false"
             required
             <?= isset($errors['email']) ? 'aria-invalid="true" aria-describedby="email-error"' : '' ?>
         >
+        <label for="email">Email address</label>
         <?php if (isset($errors['email'])): ?>
             <p class="auth-error" id="email-error"><?= esc($errors['email']) ?></p>
         <?php endif ?>
     </div>
 
-    <div class="auth-field">
-        <label for="phone">Mobile number</label>
+    <div class="auth-field auth-field-float">
         <input
             class="auth-input"
             type="tel"
             id="phone"
             name="phone"
             value="<?= esc(old('phone')) ?>"
-            placeholder="+63 917 000 0000"
+            placeholder=" "
             autocomplete="tel"
             inputmode="tel"
             required
             <?= isset($errors['phone']) ? 'aria-invalid="true" aria-describedby="phone-error"' : '' ?>
         >
+        <label for="phone">Mobile number</label>
         <?php if (isset($errors['phone'])): ?>
             <p class="auth-error" id="phone-error"><?= esc($errors['phone']) ?></p>
         <?php endif ?>
     </div>
 
-    <div class="auth-field">
-        <label for="password">Password</label>
+    <div class="auth-field auth-field-float">
         <div class="auth-password">
             <input
                 class="auth-input"
                 type="password"
                 id="password"
                 name="password"
-                placeholder="At least 8 characters"
+                placeholder=" "
                 autocomplete="new-password"
                 minlength="8"
                 aria-describedby="password-help<?= isset($errors['password']) ? ' password-error' : '' ?>"
                 required
                 <?= isset($errors['password']) ? 'aria-invalid="true"' : '' ?>
             >
+            <label for="password">Password</label>
             <button class="auth-password-toggle" type="button" aria-controls="password" aria-label="Show password" aria-pressed="false">
                 <svg class="auth-icon-show" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
                     <path d="M2.5 12S6 5.75 12 5.75 21.5 12 21.5 12 18 18.25 12 18.25 2.5 12 2.5 12Z"/>
@@ -123,20 +123,20 @@
         <?php endif ?>
     </div>
 
-    <div class="auth-field">
-        <label for="password_confirm">Confirm password</label>
+    <div class="auth-field auth-field-float">
         <div class="auth-password">
             <input
                 class="auth-input"
                 type="password"
                 id="password_confirm"
                 name="password_confirm"
-                placeholder="Re-enter your password"
+                placeholder=" "
                 autocomplete="new-password"
                 minlength="8"
                 required
                 <?= isset($errors['password_confirm']) ? 'aria-invalid="true" aria-describedby="password-confirm-error"' : '' ?>
             >
+            <label for="password_confirm">Confirm password</label>
             <button class="auth-password-toggle" type="button" aria-controls="password_confirm" aria-label="Show password confirmation" aria-pressed="false">
                 <svg class="auth-icon-show" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
                     <path d="M2.5 12S6 5.75 12 5.75 21.5 12 21.5 12 18 18.25 12 18.25 2.5 12 2.5 12Z"/>
