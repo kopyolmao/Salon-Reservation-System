@@ -23,7 +23,7 @@ Define the functional and non-functional requirements of the LUMÉ Beauty Studio
 In scope:
 
 - Customer self-registration with email verification.
-- Public service catalog and advance booking at an exact start minute.
+- Public service catalog and advance booking on a 15-minute start grid.
 - Automatic stylist assignment to the requested time.
 - 20% deposit payment through PayMongo.
 - Reservation lifecycle: hold, confirm, cancel, expire, complete.
@@ -142,7 +142,7 @@ Customers can only reach their own appointments and payments. Every ownership ch
 
 | ID | Requirement |
 |---|---|
-| FR-B1 | A verified customer shall choose a service, a date (today or later), and an exact start time in minutes. |
+| FR-B1 | A verified customer shall choose a service, then a date and start time from carousels: the next 14 days and 15-minute start steps. |
 | FR-B2 | The system shall compute end time as start time plus the service duration. |
 | FR-B3 | A stylist shall be available only if: the stylist is active, qualified for the service, rostered on that weekday, not on approved leave, and the whole service fits inside the shift. |
 | FR-B4 | A stylist shall be unavailable if any active reservation overlaps `[start, end)`. Adjacent times (`end == next start`) are allowed. |
@@ -151,9 +151,9 @@ Customers can only reach their own appointments and payments. Every ownership ch
 | FR-B7 | Booking shall create, in one transaction, a `pending_payment` appointment and an `unpaid` transaction with server-calculated total, 20% deposit, and remaining balance. |
 | FR-B8 | Booking shall set `payment_expires_at = now + 15 minutes`. |
 | FR-B9 | Booking shall generate a unique reference number (`BK` + date + random hex). |
-| FR-B10 | Times for today earlier than the current minute shall be rejected. |
+| FR-B10 | Start times for today that have already passed shall not be offered. |
 | FR-B11 | The system shall audit `appointment.created`. |
-| FR-B12 | The page shall re-check availability when the date or time changes, and when no stylist is free it shall suggest the next free start minute on that date. |
+| FR-B12 | Dates with no free start time and times that are past, taken, or too short for the whole service shall be disabled and visibly grayed out; the page shall select the first available date by default. |
 
 ### 3.5 Payments
 
@@ -233,7 +233,7 @@ Customers can only reach their own appointments and payments. Every ownership ch
 | BR-5 | Paid reservations are never expired automatically. |
 | BR-6 | Cancelled or late paid deposits become `refund_pending`; no automatic refunds. |
 | BR-7 | The system assigns stylists; customers choose time, not stylist. |
-| BR-8 | Start times may be any minute, but the whole service must fit the stylist's shift. |
+| BR-8 | Start times are offered on a 15-minute grid, but the whole service must fit the stylist's shift. |
 | BR-9 | Studio time is `Asia/Manila` for all dates, times, and deadlines. |
 | BR-10 | Staff accounts are provisioned out of band; self-registration always creates customers. |
 | BR-11 | Service and staff data changes are not exposed in the UI; list pages are read-only. |
@@ -360,7 +360,6 @@ Retention: appointments, transactions, and audit logs are kept indefinitely for 
 | Email delivery | SMTP unconfigured (`mail` transport) | Provider and credentials; test real OTP delivery |
 | Live payment | Sandbox logic tested; no real webhook delivery observed | Complete a live PayMongo transaction end to end |
 | Stylist choice | Auto-assigned alphabetically | Keep auto-assignment or expose free stylists |
-| Exact-minute booking | Any minute accepted | Whether to restrict to a 5/15-minute grid for calendar readability |
 
 ---
 

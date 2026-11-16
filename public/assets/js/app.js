@@ -37,12 +37,63 @@
         filter.addEventListener('change', function () { filter.form.submit(); });
     }
 
-    var availabilityForm = document.getElementById('availabilityForm');
-    if (availabilityForm) {
-        var pickers = availabilityForm.querySelectorAll('input[type="date"], input[type="time"]');
-        Array.prototype.forEach.call(pickers, function (input) {
-            input.addEventListener('change', function () { availabilityForm.requestSubmit(); });
+    var carouselButtons = document.querySelectorAll('[data-carousel]');
+    Array.prototype.forEach.call(carouselButtons, function (button) {
+        button.addEventListener('click', function () {
+            var track = document.getElementById(button.dataset.carousel);
+            if (!track) {
+                return;
+            }
+
+            var step = Math.max(200, track.clientWidth * 0.8);
+            track.scrollBy({ left: button.dataset.dir === 'prev' ? -step : step, behavior: 'smooth' });
         });
+    });
+
+    var centerChip = function (chip) {
+        if (!chip) {
+            return;
+        }
+
+        var track = chip.parentNode;
+        var chipRect = chip.getBoundingClientRect();
+        track.scrollLeft += chipRect.left - track.getBoundingClientRect().left - (track.clientWidth - chipRect.width) / 2;
+    };
+
+    centerChip(document.querySelector('.day-chip.is-selected'));
+    var checkedTime = document.querySelector('.time-chip input:checked');
+    centerChip(checkedTime ? checkedTime.parentNode : null);
+
+    var bookingForm = document.getElementById('bookingForm');
+    if (bookingForm) {
+        var reserve = document.getElementById('reserveButton');
+        var reserveLabel = reserve ? reserve.querySelector('[data-reserve-label]') : null;
+        var timeDisplay = bookingForm.querySelector('[data-selected-time]');
+        var endsDisplay = bookingForm.querySelector('[data-ends-at]');
+        var timeInputs = bookingForm.querySelectorAll('input[name="time"]');
+
+        var syncTime = function () {
+            var chosen = bookingForm.querySelector('input[name="time"]:checked');
+
+            if (timeDisplay) {
+                timeDisplay.textContent = chosen ? chosen.dataset.label : 'No time selected';
+            }
+
+            if (endsDisplay) {
+                endsDisplay.hidden = !chosen;
+                endsDisplay.textContent = chosen ? 'Ends at ' + chosen.dataset.end : '';
+            }
+
+            if (reserve && reserveLabel) {
+                reserveLabel.textContent = chosen ? 'Reserve ' + chosen.dataset.label : 'Reserve appointment';
+                reserve.disabled = !chosen;
+            }
+        };
+
+        Array.prototype.forEach.call(timeInputs, function (input) {
+            input.addEventListener('change', syncTime);
+        });
+        syncTime();
     }
 
     var passwordToggles = document.querySelectorAll('.auth-password-toggle');

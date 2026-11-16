@@ -7,6 +7,9 @@ use RuntimeException;
 
 class BookingService
 {
+    public const SLOT_MINUTES = 15;
+    public const DATE_WINDOW_DAYS = 14;
+
     private const ACTIVE_STATUSES = ['pending_payment', 'confirmed', 'in_progress'];
     private const DEPOSIT_PERCENTAGE = 20.00;
 
@@ -77,40 +80,71 @@ class BookingService
     }
 
     /**
-     * First minute at or after $startTime where at least one stylist is free,
-     * or null when the shift has no room left. Used when a chosen time is taken.
+     * The next 14 days, each flagged with whether any start time is free.
+     *
+     * @return list<array{date: string, weekday: string, day: string, month: string, available: bool}>
      */
-    public function nextAvailableTime(int $serviceId, string $date, string $startTime): ?string
+    public function dateOptions(int $serviceId): array
+    {
+        $options = [];
+
+        for ($offset = 0; $offset < self::DATE_WINDOW_DAYS; $offset++) {
+            $date = date('Y-m-d', strtotime('+' . $offset . ' days'));
+            $options[] = [
+                'date' => $date,
+                'weekday' => date('D', strtotime($date)),
+                'day' => date('j', strtotime($date)),
+                'month' => date('M', strtotime($date)),
+                'available' => in_array(true, array_column($this->timeOptions($serviceId, $date), 'available'), true),
+            ];
+        }
+
+        return $options;
+    }
+
+    /**
+     * 15-minute start times across the candidate stylists' shifts. Past starts
+     * are omitted for today; slots where the whole service does not fit or
+     * overlaps a booking are returned with available=false.
+     *
+     * @return list<array{time: string, label: string, available: bool}>
+     */
+    public function timeOptions(int $serviceId, string $date): array
     {
         $service = $this->serviceForBooking($serviceId, $date);
 
-        if ($service === null || ! preg_match('/^\d{1,2}:\d{2}(:\d{2})?$/', $startTime)) {
-            return null;
-        }
-
-        $duration = (int) $service['duration_minutes'];
-        $from = $this->toMinutes($startTime);
-
-        if ($date === date('Y-m-d')) {
-            $from = max($from, (int) date('G') * 60 + (int) date('i'));
+        if ($service === null) {
+            return [];
         }
 
         $stylists = $this->getCandidateStylists($serviceId, $date);
 
         if ($stylists === []) {
-            return null;
+            return [];
         }
 
         $appointments = $this->getActiveAppointments(array_column($stylists, 'stylist_id'), $date);
-        $latestEnd = max(array_map(fn (array $stylist): int => $this->toMinutes($stylist['end_time']), $stylists));
+        $duration = (int) $service['duration_minutes'];
+        $open = min(array_map(fn (array $stylist): int => $this->toMinutes($stylist['start_time']), $stylists));
+        $close = max(array_map(fn (array $stylist): int => $this->toMinutes($stylist['end_time']), $stylists));
+        $from = (int) (ceil($open / self::SLOT_MINUTES) * self::SLOT_MINUTES);
 
-        for ($minute = $from; $minute + $duration <= $latestEnd; $minute++) {
-            if ($this->freeStylists($stylists, $appointments, $minute, $duration) !== []) {
-                return $this->formatMinutes($minute);
-            }
+        if ($date === date('Y-m-d')) {
+            $now = (int) date('G') * 60 + (int) date('i');
+            $from = max($from, (int) (ceil($now / self::SLOT_MINUTES) * self::SLOT_MINUTES));
         }
 
-        return null;
+        $options = [];
+
+        for ($minute = $from; $minute + $duration <= $close; $minute += self::SLOT_MINUTES) {
+            $options[] = [
+                'time' => $this->formatMinutes($minute),
+                'label' => date('g:i A', strtotime($this->formatMinutes($minute))),
+                'available' => $this->freeStylists($stylists, $appointments, $minute, $duration) !== [],
+            ];
+        }
+
+        return $options;
     }
 
     /**

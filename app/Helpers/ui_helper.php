@@ -25,6 +25,7 @@ if (! function_exists('icon')) {
             'close' => '<path d="M6 6l12 12M18 6 6 18"/>',
             'menu' => '<path d="M4 7h16M4 12h16M4 17h16"/>',
             'chevron-right' => '<path d="m9 5 7 7-7 7"/>',
+            'chevron-left' => '<path d="m15 5-7 7 7 7"/>',
             'info' => '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
             'alert' => '<path d="M12 3 2.5 20h19Z"/><path d="M12 9v5M12 17h.01"/>',
             'receipt' => '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2Z"/><path d="M9 8h6M9 12h6"/>',

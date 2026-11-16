@@ -34,30 +34,44 @@ class BookingController extends BaseController
             return redirect()->to('/book')->with('error', 'That service is not available.');
         }
 
-        $date = (string) ($this->request->getGet('date') ?? date('Y-m-d'));
+        $bookings = new BookingService();
+        $dates = $bookings->dateOptions((int) $service['id']);
+
+        // Default to the first day with a free slot, otherwise today.
+        $date = (string) ($this->request->getGet('date') ?? '');
 
         if (! $this->isValidDate($date) || $date < date('Y-m-d')) {
             $date = date('Y-m-d');
+
+            foreach ($dates as $option) {
+                if ($option['available']) {
+                    $date = $option['date'];
+                    break;
+                }
+            }
         }
 
+        $times = $bookings->timeOptions((int) $service['id'], $date);
         $time = (string) ($this->request->getGet('time') ?? '');
 
         if (! preg_match('/^\d{1,2}:\d{2}$/', $time)) {
             $time = '';
         }
 
-        $bookings = new BookingService();
-        $stylists = $time === '' ? [] : $bookings->availableStylists((int) $service['id'], $date, $time);
+        $openTimes = array_column(array_filter($times, static fn (array $option): bool => $option['available']), 'time');
+
+        if ($time !== '' && ! in_array($time, $openTimes, true)) {
+            $time = '';
+        }
 
         return view('booking/show', [
             'title' => 'Book ' . $service['name'],
             'service' => $service,
             'date' => $date,
             'time' => $time,
-            'stylists' => $stylists,
-            'next' => $time !== '' && $stylists === []
-                ? $bookings->nextAvailableTime((int) $service['id'], $date, $time)
-                : null,
+            'dates' => $dates,
+            'times' => $times,
+            'hasOpenTimes' => $openTimes !== [],
         ]);
     }
 

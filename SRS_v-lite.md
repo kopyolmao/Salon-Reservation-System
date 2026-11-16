@@ -22,8 +22,8 @@ Customers can only ever see their own records.
 1. Register with name, email, mobile, password.
 2. Enter the 6-digit code sent by email (valid 5 minutes).
 3. Pick a service.
-4. Pick a date and an exact start time (any minute).
-5. System finds stylists free for the whole service and assigns the first one. Changing the date or time re-checks automatically, and a taken time shows the next free start.
+4. Pick a date from a 14-day strip and a time from 15-minute steps. Unavailable dates and times are grayed out and cannot be chosen.
+5. System finds stylists free for the whole service and assigns the first one.
 6. Reservation is held for 15 minutes while the deposit is unpaid.
 7. Pay 20% deposit on PayMongo. Webhook confirms the payment, booking becomes Confirmed.
 8. Visit the salon; staff mark the service In Progress, then Completed.
@@ -54,7 +54,7 @@ Customers can only ever see their own records.
 
 ## Built now
 
-Accounts and login, email verification, service list, exact-minute booking, stylist auto-assignment, 15-minute holds, PayMongo checkout, verified webhook confirmation, cancellation with refund flag, expiry, auto-completion, staff dashboard, appointment search and filters, status updates, read-only client/staff/service lists, audit log.
+Accounts and login, email verification, service list, date and time carousels, stylist auto-assignment, 15-minute holds, PayMongo checkout, verified webhook confirmation, cancellation with refund flag, expiry, auto-completion, staff dashboard, appointment search and filters, status updates, read-only client/staff/service lists, audit log.
 
 ## Not built
 
@@ -66,7 +66,6 @@ Walk-ins, queue, check-in, multiple services per visit, rescheduling, customer-c
 - No-show policy.
 - Refund procedure and who performs it.
 - Permission matrix per role.
-- Whether to restrict start times to a 5- or 15-minute grid.
 
 ## Before production
 

@@ -165,21 +165,32 @@ final class BookingServiceTest extends CIUnitTestCase
         (new BookingService())->bookAt($this->insertCustomer(), $this->serviceId, $this->date, '10:30');
     }
 
-    public function testNextAvailableTimeSkipsBlockedRun(): void
+    public function testTimeOptionsUseFifteenMinuteStepsAndFlagBlockedSlots(): void
     {
         $this->insertAppointment('10:00:00', '11:00:00');
 
-        $this->assertSame(
-            '11:00',
-            (new BookingService())->nextAvailableTime($this->serviceId, $this->date, '10:30')
-        );
+        $options = (new BookingService())->timeOptions($this->serviceId, $this->date);
+        $times = array_column($options, 'time');
+        $available = array_column($options, 'available', 'time');
+
+        $this->assertSame('09:00', $times[0]);
+        $this->assertSame('11:30', $times[count($times) - 1]);
+        $this->assertSame(900, strtotime($times[1]) - strtotime($times[0]));
+        $this->assertFalse($available['10:00']);
+        $this->assertFalse($available['10:30']);
+        $this->assertTrue($available['09:30']);
+        $this->assertTrue($available['11:00']);
     }
 
-    public function testNextAvailableTimeReturnsNullWhenShiftIsFull(): void
+    public function testDateOptionsMarkFullyBlockedDateUnavailable(): void
     {
         $this->insertAppointment('09:00:00', '12:00:00');
 
-        $this->assertNull((new BookingService())->nextAvailableTime($this->serviceId, $this->date, '09:00'));
+        $dates = array_column((new BookingService())->dateOptions($this->serviceId), null, 'date');
+
+        $this->assertArrayHasKey($this->date, $dates);
+        $this->assertFalse($dates[$this->date]['available']);
+        $this->assertCount(BookingService::DATE_WINDOW_DAYS, $dates);
     }
 
     private function insertCustomer(): int

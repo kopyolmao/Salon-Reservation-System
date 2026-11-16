@@ -1,6 +1,10 @@
 <?= $this->extend('layouts/main') ?>
 
 <?= $this->section('content') ?>
+<?php
+$selectedLabel = $time === '' ? '' : date('g:i A', strtotime($date . ' ' . $time));
+$endLabel = $time === '' ? '' : date('g:i A', strtotime($date . ' ' . $time) + (int) $service['duration_minutes'] * 60);
+?>
 <div class="page-heading">
     <div>
         <span class="eyebrow">BOOKING · STEP 2 OF 3</span>
@@ -16,65 +20,82 @@
     <li class="flow-step"><span>3</span> Confirm</li>
 </ol>
 
-<form id="availabilityForm" class="panel date-bar" method="get" action="<?= site_url('book/' . $service['id']) ?>">
-    <div class="form-group">
-        <label for="date">Appointment date</label>
-        <input type="date" id="date" name="date" value="<?= esc($date) ?>" min="<?= esc(date('Y-m-d')) ?>" required>
-    </div>
-    <div class="form-group">
-        <label for="time">Start time</label>
-        <input type="time" id="time" name="time" value="<?= esc($time) ?>" required>
-    </div>
-    <button class="secondary-btn" type="submit">Check availability</button>
-</form>
-
 <form id="bookingForm" method="post" action="<?= site_url('book') ?>">
     <?= csrf_field() ?>
     <input type="hidden" name="service_id" value="<?= esc($service['id']) ?>">
     <input type="hidden" name="appointment_date" value="<?= esc($date) ?>">
-    <input type="hidden" name="time" value="<?= esc($time) ?>">
 
     <div class="booking-layout">
-        <section class="panel">
-            <?php if ($time === ''): ?>
-                <div class="empty-state">
-                    <span class="empty-icon"><?= icon('clock') ?></span>
-                    <strong>Choose a start time</strong>
-                    <p>Any minute works. A free stylist is assigned for the full <?= esc($service['duration_minutes']) ?> minutes.</p>
-                </div>
-            <?php elseif ($stylists === []): ?>
-                <div class="empty-state">
-                    <span class="empty-icon"><?= icon('calendar') ?></span>
-                    <strong>No stylist free at <?= esc($time) ?></strong>
-                    <p>Every qualified stylist is booked or off at that time.</p>
-                    <?php if ($next): ?>
-                        <p><a class="text-btn" href="<?= site_url('book/' . $service['id'] . '?date=' . urlencode($date) . '&time=' . urlencode($next)) ?>">Next free start: <?= esc($next) ?></a></p>
-                    <?php else: ?>
-                        <p>No room left on this date. Try another day.</p>
-                    <?php endif ?>
-                </div>
-            <?php else: ?>
-                <div class="panel-header">
+        <div class="booking-picks">
+            <section class="panel">
+                <div class="carousel-head">
                     <div>
-                        <span class="eyebrow">AVAILABLE</span>
-                        <h3><?= esc($time) ?> on <?= esc(date('l, F j, Y', strtotime($date))) ?></h3>
+                        <span class="eyebrow">DATE</span>
+                        <h3><?= esc(date('F Y', strtotime($date))) ?></h3>
+                    </div>
+                    <div class="carousel-actions">
+                        <button class="carousel-arrow" type="button" data-carousel="dateTrack" data-dir="prev" aria-label="Earlier dates"><?= icon('chevron-left') ?></button>
+                        <button class="carousel-arrow" type="button" data-carousel="dateTrack" data-dir="next" aria-label="Later dates"><?= icon('chevron-right') ?></button>
                     </div>
                 </div>
 
-                <p class="row-muted">
-                    <?= esc(implode(', ', array_column($stylists, 'stylist_name'))) ?>
-                    <?= count($stylists) === 1 ? 'is' : 'are' ?> free.
-                    <?= count($stylists) === 1 ? 'This stylist is' : 'The first stylist is' ?> assigned automatically.
-                </p>
+                <div class="carousel" id="dateTrack">
+                    <?php foreach ($dates as $day): ?>
+                        <?php if ($day['available']): ?>
+                            <a class="day-chip<?= $day['date'] === $date ? ' is-selected' : '' ?>" href="<?= site_url('book/' . $service['id'] . '?date=' . $day['date']) ?>"<?= $day['date'] === $date ? ' aria-current="date"' : '' ?>>
+                                <span><?= esc($day['weekday']) ?></span>
+                                <strong><?= esc($day['day']) ?></strong>
+                                <span><?= esc($day['month']) ?></span>
+                            </a>
+                        <?php else: ?>
+                            <span class="day-chip is-disabled" aria-disabled="true" title="No open times">
+                                <span><?= esc($day['weekday']) ?></span>
+                                <strong><?= esc($day['day']) ?></strong>
+                                <span><?= esc($day['month']) ?></span>
+                            </span>
+                        <?php endif ?>
+                    <?php endforeach ?>
+                </div>
+            </section>
 
-                <p class="muted-note">Service runs until <?= esc(date('H:i', strtotime($date . ' ' . $time) + (int) $service['duration_minutes'] * 60)) ?> · times are studio time (Asia/Manila).</p>
-            <?php endif ?>
-        </section>
+            <section class="panel">
+                <div class="carousel-head">
+                    <div>
+                        <span class="eyebrow">START TIME</span>
+                        <h3><?= esc(date('l, F j', strtotime($date))) ?></h3>
+                    </div>
+                    <?php if ($times !== []): ?>
+                        <div class="carousel-actions">
+                            <button class="carousel-arrow" type="button" data-carousel="timeTrack" data-dir="prev" aria-label="Earlier times"><?= icon('chevron-left') ?></button>
+                            <button class="carousel-arrow" type="button" data-carousel="timeTrack" data-dir="next" aria-label="Later times"><?= icon('chevron-right') ?></button>
+                        </div>
+                    <?php endif ?>
+                </div>
+
+                <?php if ($times === []): ?>
+                    <p class="muted-note">No stylist is rostered for this service on this date. Choose another day.</p>
+                <?php elseif (! $hasOpenTimes): ?>
+                    <p class="muted-note">No open times left on this date. Choose another day.</p>
+                <?php else: ?>
+                    <div class="carousel" id="timeTrack" role="radiogroup" aria-label="Start time">
+                        <?php foreach ($times as $option): ?>
+                            <label class="time-chip<?= $option['available'] ? '' : ' is-disabled' ?>">
+                                <input type="radio" name="time" value="<?= esc($option['time'], 'attr') ?>" data-label="<?= esc($option['label'], 'attr') ?>" data-end="<?= esc(date('g:i A', strtotime($date . ' ' . $option['time']) + (int) $service['duration_minutes'] * 60), 'attr') ?>"<?= $option['available'] ? ' required' : ' disabled' ?><?= $option['time'] === $time ? ' checked' : '' ?>>
+                                <span><?= esc($option['label']) ?></span>
+                            </label>
+                        <?php endforeach ?>
+                    </div>
+                    <p class="muted-note">Greyed times are taken, past, or too short for the <?= esc($service['duration_minutes']) ?>-minute service. Times are studio time (Asia/Manila).</p>
+                <?php endif ?>
+            </section>
+        </div>
 
         <aside class="panel booking-summary">
             <span class="eyebrow">SUMMARY</span>
             <h3><?= esc($service['name']) ?></h3>
-            <p class="row-muted"><?= esc(date('l, F j, Y', strtotime($date))) ?><?= $time === '' ? '' : ' · ' . esc($time) ?></p>
+            <p class="row-muted"><?= esc(date('l, F j, Y', strtotime($date))) ?></p>
+            <p class="row-muted" data-selected-time><?= $time === '' ? 'No time selected' : esc($selectedLabel) ?></p>
+            <p class="summary-end" data-ends-at<?= $time === '' ? ' hidden' : '' ?>><?= $time === '' ? '' : 'Ends at ' . esc($endLabel) ?></p>
 
             <div class="summary-rows">
                 <div><span>Service price</span><strong>₱<?= esc(number_format((float) $service['price'], 2)) ?></strong></div>
@@ -82,15 +103,11 @@
                 <div><span>Remaining balance</span><strong>₱<?= esc(number_format((float) $service['price'] * 0.8, 2)) ?></strong></div>
             </div>
 
-            <?php if ($time !== '' && $stylists !== []): ?>
-                <button class="primary-btn full-btn" type="submit">
-                    Reserve <?= esc($time) ?>
-                    <?= icon('arrow-right') ?>
-                </button>
-                <p class="summary-note"><?= icon('lock') ?> Your slot is held for 15 minutes while the deposit is completed.</p>
-            <?php else: ?>
-                <p class="summary-note"><?= icon('clock') ?> Pick a date and time above to see availability.</p>
-            <?php endif ?>
+            <button id="reserveButton" class="primary-btn full-btn" type="submit"<?= $hasOpenTimes ? '' : ' disabled' ?>>
+                <span data-reserve-label><?= $time === '' ? 'Reserve appointment' : 'Reserve ' . esc($selectedLabel) ?></span>
+                <?= icon('arrow-right') ?>
+            </button>
+            <p class="summary-note"><?= icon('lock') ?> Your slot is held for 15 minutes while the deposit is completed.</p>
         </aside>
     </div>
 </form>
