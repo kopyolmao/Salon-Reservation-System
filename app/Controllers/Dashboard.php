@@ -54,9 +54,14 @@ class Dashboard extends BaseController
             ->join('transactions t', 't.appointment_id = appointments.id', 'left')
             ->orderBy('appointments.appointment_date', 'DESC')
             ->orderBy('appointments.start_time', 'DESC')
-            ->limit(5)
+            ->limit(6) // one extra; the upcoming appointment is removed below
             ->get()
             ->getResultArray();
+
+        $recent = array_slice(array_filter(
+            $recent,
+            static fn (array $row): bool => ! $upcoming || (int) $row['id'] !== (int) $upcoming['id']
+        ), 0, 5);
 
         $dueTotal = array_sum(array_map(
             static fn (array $row): float => (float) ($row['deposit_amount'] ?? 0),
