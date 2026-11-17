@@ -40,7 +40,7 @@ $statusLabel = [
     <section class="dash-feature" aria-labelledby="studio-statement">
         <div class="dash-feature-copy">
             <span class="eyebrow">LUMÉ BEAUTY STUDIO</span>
-            <h2 id="studio-statement">Every detail,<br><em>in place.</em></h2>
+            <h2 id="studio-statement">Every detail, <em>in place.</em></h2>
             <p>Reservations, clients, staff and deposits in one quiet workspace built on real salon data.</p>
 
             <dl class="dash-figures">

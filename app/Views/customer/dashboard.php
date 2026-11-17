@@ -98,7 +98,7 @@ $otherDue = array_values(array_filter($due, static fn (array $row): bool => ! $u
         <section class="dash-feature" aria-labelledby="studio-statement">
             <div class="dash-feature-copy">
                 <span class="eyebrow">YOUR NEXT VISIT</span>
-                <h2 id="studio-statement">Beauty,<br><em>considered.</em></h2>
+                <h2 id="studio-statement">Beauty, <em>considered.</em></h2>
                 <p>No upcoming appointments. Choose a service and a time that suits you at the studio.</p>
                 <p class="dash-feature-meta">A quiet space for hair, skin, and nails.</p>
             </div>
