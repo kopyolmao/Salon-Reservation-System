@@ -37,36 +37,6 @@
         filter.addEventListener('change', function () { filter.form.submit(); });
     }
 
-    document.addEventListener('click', function (event) {
-        var button = event.target.closest('[data-carousel]');
-
-        if (!button) {
-            return;
-        }
-
-        var track = document.getElementById(button.dataset.carousel);
-        if (!track) {
-            return;
-        }
-
-        var step = Math.max(200, track.clientWidth * 0.8);
-        track.scrollBy({ left: button.dataset.dir === 'prev' ? -step : step, behavior: 'smooth' });
-    });
-
-    var centerChip = function (chip) {
-        if (!chip) {
-            return;
-        }
-
-        var track = chip.parentNode;
-        var chipRect = chip.getBoundingClientRect();
-        track.scrollLeft += chipRect.left - track.getBoundingClientRect().left - (track.clientWidth - chipRect.width) / 2;
-    };
-
-    centerChip(document.querySelector('.day-chip.is-selected'));
-    var checkedTime = document.querySelector('.time-chip input:checked');
-    centerChip(checkedTime ? checkedTime.parentNode : null);
-
     var bookingForm = document.getElementById('bookingForm');
     if (bookingForm) {
         var reserve = document.getElementById('reserveButton');
@@ -102,19 +72,9 @@
         });
         syncTime();
 
-        var markDate = function (chip) {
-            Array.prototype.forEach.call(bookingForm.querySelectorAll('.day-chip'), function (day) {
-                day.classList.remove('is-selected');
-                day.removeAttribute('aria-current');
-            });
-
-            chip.classList.add('is-selected');
-            chip.setAttribute('aria-current', 'date');
-            setActiveMonth(chip.dataset.month);
-        };
-
-        var dateTrack = document.getElementById('dateTrack');
         var monthTabs = document.querySelectorAll('.month-tab');
+        var monthPanels = document.querySelectorAll('[data-month-panel]');
+
         var setActiveMonth = function (key) {
             Array.prototype.forEach.call(monthTabs, function (tab) {
                 var active = tab.dataset.month === key;
@@ -126,73 +86,87 @@
                     tab.removeAttribute('aria-current');
                 }
             });
+
+            Array.prototype.forEach.call(monthPanels, function (panel) {
+                panel.hidden = panel.dataset.monthPanel !== key;
+            });
         };
 
-        Array.prototype.forEach.call(monthTabs, function (tab) {
-            tab.addEventListener('click', function () {
-                if (!dateTrack) {
-                    return;
-                }
-
-                var first = dateTrack.querySelector('a.day-chip[data-month="' + tab.dataset.month + '"]');
-
-                if (first) {
-                    dateTrack.scrollLeft += first.getBoundingClientRect().left - dateTrack.getBoundingClientRect().left - 2;
-                    first.click();
-                    return;
-                }
-
-                var chip = dateTrack.querySelector('[data-month="' + tab.dataset.month + '"]');
-
-                if (!chip) {
-                    return;
-                }
-
-                dateTrack.scrollLeft += chip.getBoundingClientRect().left - dateTrack.getBoundingClientRect().left - 2;
-                setActiveMonth(tab.dataset.month);
+        var markDate = function (chip) {
+            Array.prototype.forEach.call(bookingForm.querySelectorAll('.calendar-day'), function (day) {
+                day.classList.remove('is-selected');
+                day.removeAttribute('aria-current');
             });
-        });
 
-        Array.prototype.forEach.call(bookingForm.querySelectorAll('.day-chip[data-times-url]'), function (chip) {
+            chip.classList.add('is-selected');
+            chip.setAttribute('aria-current', 'date');
+            setActiveMonth(chip.dataset.month);
+        };
+
+        var selectDate = function (chip) {
+            var request = ++dateRequest;
+            timePanel.setAttribute('aria-busy', 'true');
+
+            fetch(chip.dataset.timesUrl, { cache: 'no-store' })
+                .then(function (response) {
+                    if (!response.ok) {
+                        throw new Error('Times request failed');
+                    }
+
+                    return response.text();
+                })
+                .then(function (html) {
+                    if (request !== dateRequest) {
+                        return;
+                    }
+
+                    timePanel.innerHTML = html;
+                    timePanel.removeAttribute('aria-busy');
+                    markDate(chip);
+
+                    if (summaryDate) {
+                        summaryDate.textContent = chip.dataset.summary;
+                    }
+
+                    syncTime();
+                    history.replaceState(null, '', chip.href);
+                })
+                .catch(function () {
+                    if (request === dateRequest) {
+                        window.location.href = chip.href;
+                    }
+                });
+        };
+
+        Array.prototype.forEach.call(bookingForm.querySelectorAll('.calendar-day[data-times-url]'), function (chip) {
             chip.addEventListener('click', function (event) {
                 if (!timePanel || !window.fetch) {
                     return;
                 }
 
                 event.preventDefault();
+                selectDate(chip);
+            });
+        });
 
-                var request = ++dateRequest;
-                timePanel.setAttribute('aria-busy', 'true');
+        Array.prototype.forEach.call(monthTabs, function (tab) {
+            tab.addEventListener('click', function (event) {
+                if (!timePanel || !window.fetch) {
+                    return;
+                }
 
-                fetch(chip.dataset.timesUrl, { cache: 'no-store' })
-                    .then(function (response) {
-                        if (!response.ok) {
-                            throw new Error('Times request failed');
-                        }
+                event.preventDefault();
 
-                        return response.text();
-                    })
-                    .then(function (html) {
-                        if (request !== dateRequest) {
-                            return;
-                        }
+                var panel = document.getElementById('month-' + tab.dataset.month);
+                var first = panel ? panel.querySelector('a.calendar-day[data-times-url]') : null;
 
-                        timePanel.innerHTML = html;
-                        timePanel.removeAttribute('aria-busy');
-                        markDate(chip);
+                setActiveMonth(tab.dataset.month);
 
-                        if (summaryDate) {
-                            summaryDate.textContent = chip.dataset.summary;
-                        }
-
-                        syncTime();
-                        history.replaceState(null, '', chip.href);
-                    })
-                    .catch(function () {
-                        if (request === dateRequest) {
-                            window.location.href = chip.href;
-                        }
-                    });
+                if (first) {
+                    selectDate(first);
+                } else {
+                    dateRequest++;
+                }
             });
         });
     }

@@ -142,7 +142,7 @@ Customers can only reach their own appointments and payments. Every ownership ch
 
 | ID | Requirement |
 |---|---|
-| FR-B1 | A verified customer shall choose a service, then a date and start time from carousels: the next 60 days with month jump buttons, and 15-minute start steps. |
+| FR-B1 | A verified customer shall choose a service, then a date from a month calendar with month tabs, and a start time from a period-grouped 15-minute grid. |
 | FR-B2 | The system shall compute end time as start time plus the service duration. |
 | FR-B3 | A stylist shall be available only if: the stylist is active, qualified for the service, rostered on that weekday, not on approved leave, and the whole service fits inside the shift. |
 | FR-B4 | A stylist shall be unavailable if any active reservation overlaps `[start, end)`. Adjacent times (`end == next start`) are allowed. |

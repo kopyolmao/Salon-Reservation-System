@@ -5,6 +5,16 @@
 $selectedLabel = $time === '' ? '' : date('g:i A', strtotime($date . ' ' . $time));
 $endLabel = $time === '' ? '' : date('g:i A', strtotime($date . ' ' . $time) + (int) $service['duration_minutes'] * 60);
 $activeMonth = date('Y-m', strtotime($date));
+$daysByDate = array_column($dates, null, 'date');
+$firstOpen = [];
+
+foreach ($dates as $day) {
+    $monthKey = substr($day['date'], 0, 7);
+
+    if ($day['available'] && ! isset($firstOpen[$monthKey])) {
+        $firstOpen[$monthKey] = $day['date'];
+    }
+}
 ?>
 <div class="page-heading">
     <div>
@@ -29,38 +39,52 @@ $activeMonth = date('Y-m', strtotime($date));
     <div class="booking-layout">
         <div class="booking-picks">
             <section class="panel">
-                <div class="carousel-head">
+                <div class="picker-head">
                     <div>
                         <span class="eyebrow">DATE</span>
                         <h3>Choose a date</h3>
-                    </div>
-                    <div class="carousel-actions">
-                        <button class="carousel-arrow" type="button" data-carousel="dateTrack" data-dir="prev" aria-label="Earlier dates"><?= icon('chevron-left') ?></button>
-                        <button class="carousel-arrow" type="button" data-carousel="dateTrack" data-dir="next" aria-label="Later dates"><?= icon('chevron-right') ?></button>
                     </div>
                 </div>
 
                 <div class="month-tabs" aria-label="Jump to month">
                     <?php foreach ($months as $key => $label): ?>
-                        <button class="month-tab<?= $key === $activeMonth ? ' is-active' : '' ?>" type="button" data-month="<?= esc($key, 'attr') ?>"<?= $key === $activeMonth ? ' aria-current="true"' : '' ?>><?= esc($label) ?></button>
+                        <a class="month-tab<?= $key === $activeMonth ? ' is-active' : '' ?>" href="<?= esc(site_url('book/' . $service['id'] . '?date=' . ($firstOpen[$key] ?? $key . '-01')), 'attr') ?>" data-month="<?= esc($key, 'attr') ?>" aria-controls="month-<?= esc($key, 'attr') ?>"<?= $key === $activeMonth ? ' aria-current="true"' : '' ?>><?= esc($label) ?></a>
                     <?php endforeach ?>
                 </div>
 
-                <div class="carousel" id="dateTrack">
-                    <?php foreach ($dates as $day): ?>
-                        <?php if ($day['available']): ?>
-                            <a class="day-chip<?= $day['date'] === $date ? ' is-selected' : '' ?>" href="<?= site_url('book/' . $service['id'] . '?date=' . $day['date']) ?>" data-month="<?= esc(substr($day['date'], 0, 7), 'attr') ?>" data-times-url="<?= esc(site_url('book/' . $service['id'] . '/times?date=' . $day['date']), 'attr') ?>" data-summary="<?= esc(date('l, F j, Y', strtotime($day['date'])), 'attr') ?>"<?= $day['date'] === $date ? ' aria-current="date"' : '' ?>>
-                                <span><?= esc($day['weekday']) ?></span>
-                                <strong><?= esc($day['day']) ?></strong>
-                                <span><?= esc($day['month']) ?></span>
-                            </a>
-                        <?php else: ?>
-                            <span class="day-chip is-disabled" data-month="<?= esc(substr($day['date'], 0, 7), 'attr') ?>" aria-disabled="true" title="No open times">
-                                <span><?= esc($day['weekday']) ?></span>
-                                <strong><?= esc($day['day']) ?></strong>
-                                <span><?= esc($day['month']) ?></span>
-                            </span>
-                        <?php endif ?>
+                <div class="month-panels">
+                    <?php foreach ($months as $key => $label): ?>
+                        <?php
+                        $firstOfMonth = $key . '-01';
+                        $leadBlanks = (int) date('N', strtotime($firstOfMonth)) - 1;
+                        $daysInMonth = (int) date('t', strtotime($firstOfMonth));
+                        ?>
+                        <div class="month-panel" id="month-<?= esc($key, 'attr') ?>" data-month-panel="<?= esc($key, 'attr') ?>"<?= $key === $activeMonth ? '' : ' hidden' ?>>
+                            <p class="month-title"><?= esc(date('F Y', strtotime($firstOfMonth))) ?></p>
+                            <div class="calendar">
+                                <div class="calendar-weekdays" aria-hidden="true">
+                                    <?php foreach (['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as $weekday): ?>
+                                        <span><?= $weekday ?></span>
+                                    <?php endforeach ?>
+                                </div>
+                                <div class="calendar-days">
+                                    <?php for ($blank = 0; $blank < $leadBlanks; $blank++): ?>
+                                        <span class="calendar-day is-empty" aria-hidden="true"></span>
+                                    <?php endfor ?>
+                                    <?php for ($dayNumber = 1; $dayNumber <= $daysInMonth; $dayNumber++): ?>
+                                        <?php
+                                        $dayDate = $key . '-' . str_pad((string) $dayNumber, 2, '0', STR_PAD_LEFT);
+                                        $day = $daysByDate[$dayDate] ?? null;
+                                        ?>
+                                        <?php if ($day !== null && $day['available']): ?>
+                                            <a class="calendar-day<?= $dayDate === $date ? ' is-selected' : '' ?>" href="<?= site_url('book/' . $service['id'] . '?date=' . $dayDate) ?>" data-month="<?= esc($key, 'attr') ?>" data-times-url="<?= esc(site_url('book/' . $service['id'] . '/times?date=' . $dayDate), 'attr') ?>" data-summary="<?= esc(date('l, F j, Y', strtotime($dayDate)), 'attr') ?>" aria-label="<?= esc(date('l, F j, Y', strtotime($dayDate)), 'attr') ?>"<?= $dayDate === $date ? ' aria-current="date"' : '' ?>><?= $dayNumber ?></a>
+                                        <?php else: ?>
+                                            <span class="calendar-day is-disabled" aria-disabled="true" title="<?= $day === null ? 'Outside booking window' : 'No open times' ?>"><?= $dayNumber ?></span>
+                                        <?php endif ?>
+                                    <?php endfor ?>
+                                </div>
+                            </div>
+                        </div>
                     <?php endforeach ?>
                 </div>
             </section>

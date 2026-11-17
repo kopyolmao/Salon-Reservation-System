@@ -22,7 +22,7 @@ Customers can only ever see their own records.
 1. Register with name, email, mobile, password.
 2. Enter the 6-digit code sent by email (valid 5 minutes).
 3. Pick a service.
-4. Pick a date from a 60-day strip (month buttons jump between months) and a time from 15-minute steps. Unavailable dates and times are grayed out and cannot be chosen. Choosing a date updates the time list in place, without reloading the page.
+4. Pick a date from a month calendar (month buttons switch months) and a time from a grid grouped into morning, afternoon, and evening. Unavailable dates and times are grayed out and cannot be chosen. Choosing a date updates the time list in place, without reloading the page.
 5. System finds stylists free for the whole service and assigns the first one.
 6. Reservation is held for 15 minutes while the deposit is unpaid.
 7. Pay 20% deposit on PayMongo. Webhook confirms the payment, booking becomes Confirmed.
@@ -54,7 +54,7 @@ Customers can only ever see their own records.
 
 ## Built now
 
-Accounts and login, email verification, service list, date and time carousels, stylist auto-assignment, 15-minute holds, PayMongo checkout, verified webhook confirmation, cancellation with refund flag, expiry, auto-completion, staff dashboard, appointment search and filters, status updates, read-only client/staff/service lists, audit log.
+Accounts and login, email verification, service list, calendar date picker, grouped time grid, stylist auto-assignment, 15-minute holds, PayMongo checkout, verified webhook confirmation, cancellation with refund flag, expiry, auto-completion, staff dashboard, appointment search and filters, status updates, read-only client/staff/service lists, audit log.
 
 ## Not built
 
