@@ -37,40 +37,30 @@ $statusLabel = [
         </a>
     </div>
 
-    <section class="dash-feature" aria-labelledby="studio-statement">
+    <section class="dash-feature dash-feature-compact" aria-labelledby="studio-statement">
         <div class="dash-feature-copy">
             <span class="eyebrow">LUMÉ BEAUTY STUDIO</span>
             <h2 id="studio-statement">Every detail, <em>in place.</em></h2>
-            <p>Reservations, clients, staff and deposits in one quiet workspace built on real salon data.</p>
-
-            <dl class="dash-figures">
-                <div>
-                    <dt>Today</dt>
-                    <dd><?= esc($todayCount) ?></dd>
-                </div>
-                <div>
-                    <dt>Confirmed</dt>
-                    <dd><?= esc($confirmed) ?></dd>
-                </div>
-                <div>
-                    <dt>Awaiting payment</dt>
-                    <dd><?= esc($pending) ?></dd>
-                </div>
-            </dl>
-
-            <a class="dash-link" href="<?= site_url('services') ?>">
-                Service catalog
-                <?= icon('arrow-right') ?>
-            </a>
         </div>
 
-        <figure class="dash-feature-visual">
-            <img src="<?= base_url('assets/img/lume-still-life.jpg') ?>" alt="" width="1400" height="2100" decoding="async">
-            <figcaption>
-                <span>Deposits collected today</span>
-                <strong>₱<?= esc(number_format((float) $deposits, 2)) ?></strong>
-            </figcaption>
-        </figure>
+        <dl class="dash-figures">
+            <div>
+                <dt>Today</dt>
+                <dd><?= esc($todayCount) ?></dd>
+            </div>
+            <div>
+                <dt>Confirmed</dt>
+                <dd><?= esc($confirmed) ?></dd>
+            </div>
+            <div>
+                <dt>Awaiting payment</dt>
+                <dd><?= esc($pending) ?></dd>
+            </div>
+            <div>
+                <dt>Deposits today</dt>
+                <dd>₱<?= esc(number_format((float) $deposits, 2)) ?></dd>
+            </div>
+        </dl>
     </section>
 
     <div class="content-grid">
