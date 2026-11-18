@@ -7,7 +7,12 @@
         <h1>Staff</h1>
         <p>Salon professionals, their specialties and working days.</p>
     </div>
-    <span class="heading-count"><?= esc(count($staff)) ?> professional<?= count($staff) === 1 ? '' : 's' ?></span>
+    <span class="heading-actions">
+        <span class="heading-count"><?= esc(count($staff)) ?> professional<?= count($staff) === 1 ? '' : 's' ?></span>
+        <?php if ($canManage): ?>
+            <a class="primary-btn" href="<?= site_url('staff/new') ?>"><?= icon('plus') ?> Add staff</a>
+        <?php endif ?>
+    </span>
 </div>
 
 <?php if ($staff === []): ?>

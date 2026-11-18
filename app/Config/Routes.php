@@ -23,8 +23,15 @@ $routes->get('appointments', 'Appointments::index', ['filter' => 'auth']);
 $routes->post('appointments/(:num)/status', 'Appointments::updateStatus/$1', ['filter' => ['auth', 'role:superadmin,manager,receptionist,stylist']]);
 
 $routes->get('services', 'ServiceCatalog::index', ['filter' => ['auth', 'role:superadmin,manager,receptionist,stylist']]);
+$routes->get('services/new', 'ServiceCatalog::create', ['filter' => ['auth', 'role:superadmin,manager']]);
+$routes->post('services', 'ServiceCatalog::store', ['filter' => ['auth', 'role:superadmin,manager']]);
+$routes->get('services/(:num)/edit', 'ServiceCatalog::edit/$1', ['filter' => ['auth', 'role:superadmin,manager']]);
+$routes->post('services/(:num)', 'ServiceCatalog::update/$1', ['filter' => ['auth', 'role:superadmin,manager']]);
+$routes->post('services/(:num)/toggle', 'ServiceCatalog::toggle/$1', ['filter' => ['auth', 'role:superadmin,manager']]);
 $routes->get('clients', 'Clients::index', ['filter' => ['auth', 'role:superadmin,manager,receptionist']]);
 $routes->get('staff', 'Staff::index', ['filter' => ['auth', 'role:superadmin,manager,receptionist']]);
+$routes->get('staff/new', 'Staff::create', ['filter' => ['auth', 'role:superadmin,manager']]);
+$routes->post('staff', 'Staff::store', ['filter' => ['auth', 'role:superadmin,manager']]);
 
 $routes->get('book', 'Customer\BookingController::index', ['filter' => ['auth', 'role:customer', 'verified']]);
 $routes->get('book/confirmation/(:num)', 'Customer\BookingController::confirmation/$1', ['filter' => ['auth', 'role:customer', 'verified']]);

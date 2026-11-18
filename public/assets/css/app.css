@@ -568,6 +568,18 @@ h4 {
   white-space: nowrap;
 }
 
+.heading-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.heading-actions .primary-btn {
+  min-height: 38px;
+  font-size: 12px;
+}
+
 /* ==========================================================================
    Buttons and links
    ========================================================================== */
@@ -1315,6 +1327,22 @@ h4 {
   overflow: hidden;
 }
 
+.service-card.is-inactive .service-card-image {
+  opacity: 0.55;
+}
+
+.service-inactive {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+}
+
+.service-card-actions {
+  display: flex;
+  gap: 6px;
+  padding: 0 18px 14px;
+}
+
 .service-card-image {
   position: relative;
   aspect-ratio: 4 / 3;
@@ -1857,6 +1885,87 @@ h4 {
   align-items: flex-end;
   gap: 12px;
   flex-wrap: wrap;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 18px;
+}
+
+.form-group.full {
+  grid-column: 1 / -1;
+}
+
+.form-group textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--field-border);
+  border-radius: 10px;
+  background: var(--white);
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--ink);
+  resize: vertical;
+}
+
+.form-group textarea:focus {
+  outline: none;
+  border-color: var(--champagne);
+  box-shadow: 0 0 0 3px rgba(181, 138, 79, 0.14);
+}
+
+.form-error {
+  font-size: 11px;
+  color: var(--red);
+}
+
+.form-note {
+  font-size: 11px;
+  color: var(--muted-light);
+}
+
+.form-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+
+.check-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.check-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--ivory);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.check-option:hover {
+  border-color: var(--champagne);
+}
+
+.check-option input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  padding: 0;
+  border: 0;
+  background: none;
+  accent-color: var(--champagne);
+  box-shadow: none;
 }
 
 .form-panel {
@@ -2410,6 +2519,10 @@ h4 {
   .services-grid,
   .clients-grid,
   .staff-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .form-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 

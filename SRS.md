@@ -27,7 +27,7 @@ In scope:
 - Automatic stylist assignment to the requested time.
 - 20% deposit payment through PayMongo.
 - Reservation lifecycle: hold, confirm, cancel, expire, complete.
-- Staff/stylist views of appointments, clients, staff, and services.
+- Staff/stylist views of appointments, clients, staff, and services, with service and staff management for owners and managers.
 - Audit logging of consequential actions.
 
 Out of scope: walk-ins, queue tickets, check-in, multi-service visits, rescheduling, customer-selected stylists, automatic refunds, marketing automation, and notification emails beyond verification codes.
@@ -68,7 +68,7 @@ A server-rendered PHP 8.2 application on CodeIgniter 4.7.4 with MySQL. It is a s
 | Customer | Self-registered account | Verify email, book, pay deposit, view own bookings, cancel own eligible bookings |
 | Stylist | Service provider | View own appointments, search/filter them, move own `confirmed` → `in_progress` → `completed` |
 | Receptionist | Front desk | View all appointments, update any appointment status, view clients, staff, services |
-| Manager | Salon manager | Same as receptionist (permission matrix not yet differentiated) |
+| Manager | Salon manager | Receptionist capabilities plus add/edit/deactivate services and add staff |
 | Superadmin | Owner | Same as manager; displayed as "Owner" |
 
 Customers can only reach their own appointments and payments. Every ownership check is enforced server-side, not by hiding UI.
@@ -95,7 +95,8 @@ Customers can only reach their own appointments and payments. Every ownership ch
 
 - The salon operates one location.
 - Customers book for themselves only.
-- Staff have already been provisioned in the database; there is no staff management UI.
+- Customer names are not unique identifiers; the email address identifies the account. Two clients may share a name.
+- Stylists are provisioned by an owner or manager through Staff → Add staff, which creates the account, service skills, and weekly shifts.
 - PayMongo credentials and webhook secret are supplied through environment configuration in production.
 
 ---
@@ -136,7 +137,9 @@ Customers can only reach their own appointments and payments. Every ownership ch
 |---|---|
 | FR-S1 | The system shall list active services with name, duration, price, and required deposit. |
 | FR-S2 | The system shall reject booking requests for inactive services. |
-| FR-S3 | Staff shall view the service list read-only; service editing is not implemented. |
+| FR-S3 | Manager and superadmin shall add, edit, deactivate, and reactivate services; other staff roles shall view the catalog only. |
+| FR-S4 | Service deactivation shall hide the service from booking while preserving historical appointments; services shall not be hard-deleted. |
+| FR-S5 | Manager and superadmin shall add a stylist with name, unique email, mobile number, temporary password, at least one active service, at least one working day, and a shift whose end is after its start. |
 
 ### 3.4 Booking and availability
 
@@ -197,7 +200,7 @@ Customers can only reach their own appointments and payments. Every ownership ch
 | FR-O4 | Staff shall update appointment status through `ReservationService`; clients shall not receive a status-change form. |
 | FR-O5 | A stylist may only update their own appointments and only to `in_progress` or `completed`. |
 | FR-O6 | Receptionist, manager, and superadmin may update any appointment within allowed transitions. |
-| FR-O7 | Clients, staff, and services lists shall be read-only and role-restricted. |
+| FR-O7 | The clients list shall be read-only and restricted to receptionist, manager, and superadmin; the services list shall include stylists, and the staff list shall exclude stylists; management controls on services and staff shall be limited to manager and superadmin. |
 
 ### 3.8 Customer self-service
 
