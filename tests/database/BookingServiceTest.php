@@ -193,6 +193,27 @@ final class BookingServiceTest extends CIUnitTestCase
         $this->assertCount(BookingService::DATE_WINDOW_DAYS, $dates);
     }
 
+    public function testDateOptionsHonorLeaveNearWindowEnd(): void
+    {
+        $far = date('Y-m-d', strtotime($this->date . ' +140 days'));
+        $now = date('Y-m-d H:i:s');
+
+        $this->db->table('time_off_requests')->insert([
+            'stylist_id' => $this->stylistId,
+            'start_date' => $far,
+            'end_date' => $far,
+            'reason' => 'Leave',
+            'status' => 'approved',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $dates = array_column((new BookingService())->dateOptions($this->serviceId), null, 'date');
+
+        $this->assertArrayHasKey($far, $dates);
+        $this->assertFalse($dates[$far]['available']);
+    }
+
     private function insertCustomer(): int
     {
         $now = date('Y-m-d H:i:s');

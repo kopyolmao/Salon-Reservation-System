@@ -8,7 +8,7 @@ use RuntimeException;
 class BookingService
 {
     public const SLOT_MINUTES = 15;
-    public const DATE_WINDOW_DAYS = 60; // shortcut: fixed booking horizon; paginate when further-out bookings are required.
+    public const DATE_WINDOW_DAYS = 183; // six months of month tabs; batch if this grows to a year.
 
     private const ACTIVE_STATUSES = ['pending_payment', 'confirmed', 'in_progress'];
     private const DEPOSIT_PERCENTAGE = 20.00;
@@ -80,22 +80,87 @@ class BookingService
     }
 
     /**
-     * The next 60 days, each flagged with whether any start time is free.
+     * The next six months, each flagged with whether any start time is free.
      *
      * @return list<array{date: string, weekday: string, day: string, month: string, available: bool}>
      */
     public function dateOptions(int $serviceId): array
     {
+        $service = $this->services->find($serviceId);
+
+        if (! $service || ! (int) $service['is_active'] || (int) $service['duration_minutes'] <= 0) {
+            return [];
+        }
+
+        $duration = (int) $service['duration_minutes'];
+        $start = date('Y-m-d');
+        $end = date('Y-m-d', strtotime('+' . (self::DATE_WINDOW_DAYS - 1) . ' days'));
+
+        $rosters = $this->db->table('stylist_skills ss')
+            ->select('u.id AS stylist_id, u.first_name, u.last_name, sc.day_of_week, sc.start_time, sc.end_time')
+            ->join('users u', 'u.id = ss.stylist_id')
+            ->join('stylist_schedules sc', 'sc.stylist_id = ss.stylist_id')
+            ->where('ss.service_id', $serviceId)
+            ->where('u.is_active', 1)
+            ->where('sc.is_working_day', 1)
+            ->orderBy('u.first_name', 'ASC')
+            ->orderBy('u.last_name', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        $stylistIds = array_values(array_unique(array_map(static fn (array $row): int => (int) $row['stylist_id'], $rosters)));
+        $leaves = [];
+        $booked = [];
+
+        if ($stylistIds !== []) {
+            $leaveRows = $this->db->table('time_off_requests')
+                ->select('stylist_id, start_date, end_date')
+                ->whereIn('stylist_id', $stylistIds)
+                ->where('status', 'approved')
+                ->where('start_date <=', $end)
+                ->where('end_date >=', $start)
+                ->get()
+                ->getResultArray();
+
+            foreach ($leaveRows as $row) {
+                $leaves[(int) $row['stylist_id']][] = $row;
+            }
+
+            $appointmentRows = $this->db->table('appointments')
+                ->select('stylist_id, appointment_date, start_time, end_time')
+                ->whereIn('stylist_id', $stylistIds)
+                ->whereIn('status', self::ACTIVE_STATUSES)
+                ->where('appointment_date >=', $start)
+                ->where('appointment_date <=', $end)
+                ->get()
+                ->getResultArray();
+
+            foreach ($appointmentRows as $row) {
+                $booked[$row['appointment_date']][(int) $row['stylist_id']][] = $row;
+            }
+        }
+
         $options = [];
 
         for ($offset = 0; $offset < self::DATE_WINDOW_DAYS; $offset++) {
-            $date = date('Y-m-d', strtotime('+' . $offset . ' days'));
+            $date = date('Y-m-d', strtotime($start . ' +' . $offset . ' days'));
+            $weekday = (int) date('w', strtotime($date));
+            $stylists = [];
+
+            foreach ($rosters as $row) {
+                $stylistId = (int) $row['stylist_id'];
+
+                if ((int) $row['day_of_week'] === $weekday && ! $this->isOnLeave($date, $leaves[$stylistId] ?? [])) {
+                    $stylists[] = $row;
+                }
+            }
+
             $options[] = [
                 'date' => $date,
                 'weekday' => date('D', strtotime($date)),
                 'day' => date('j', strtotime($date)),
                 'month' => date('M', strtotime($date)),
-                'available' => in_array(true, array_column($this->timeOptions($serviceId, $date), 'available'), true),
+                'available' => $this->hasFreeStart($stylists, $booked[$date] ?? [], $date, $duration),
             ];
         }
 
@@ -443,6 +508,48 @@ class BookingService
         }
 
         return $grouped;
+    }
+
+    /**
+     * @param list<array<string, mixed>> $leaves
+     */
+    private function isOnLeave(string $date, array $leaves): bool
+    {
+        foreach ($leaves as $leave) {
+            if ($date >= $leave['start_date'] && $date <= $leave['end_date']) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param list<array<string, mixed>> $stylists
+     * @param array<int, list<array<string, mixed>>> $appointments
+     */
+    private function hasFreeStart(array $stylists, array $appointments, string $date, int $duration): bool
+    {
+        if ($stylists === []) {
+            return false;
+        }
+
+        $open = min(array_map(fn (array $stylist): int => $this->toMinutes($stylist['start_time']), $stylists));
+        $close = max(array_map(fn (array $stylist): int => $this->toMinutes($stylist['end_time']), $stylists));
+        $from = (int) (ceil($open / self::SLOT_MINUTES) * self::SLOT_MINUTES);
+
+        if ($date === date('Y-m-d')) {
+            $now = (int) date('G') * 60 + (int) date('i');
+            $from = max($from, (int) (ceil($now / self::SLOT_MINUTES) * self::SLOT_MINUTES));
+        }
+
+        for ($minute = $from; $minute + $duration <= $close; $minute += self::SLOT_MINUTES) {
+            if ($this->freeStylists($stylists, $appointments, $minute, $duration) !== []) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
