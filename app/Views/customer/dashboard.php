@@ -95,21 +95,13 @@ $otherDue = array_values(array_filter($due, static fn (array $row): bool => ! $u
             </figure>
         </section>
     <?php else: ?>
-        <section class="dash-feature" aria-labelledby="studio-statement">
+        <section class="dash-feature dash-feature-empty" aria-labelledby="studio-statement">
             <div class="dash-feature-copy">
                 <span class="eyebrow">YOUR NEXT VISIT</span>
                 <h2 id="studio-statement">Beauty, <em>considered.</em></h2>
                 <p>No upcoming appointments. Choose a service and a time that suits you at the studio.</p>
                 <p class="dash-feature-meta">A quiet space for hair, skin, and nails.</p>
             </div>
-
-            <figure class="dash-feature-visual">
-                <img src="<?= base_url('assets/img/lume-still-life.jpg') ?>" alt="" width="1400" height="2100" decoding="async">
-                <figcaption>
-                    <span>By appointment</span>
-                    <strong>Tue–Sat · 10:00–19:00</strong>
-                </figcaption>
-            </figure>
         </section>
     <?php endif ?>
 

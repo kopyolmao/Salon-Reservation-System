@@ -3483,6 +3483,11 @@ h4 {
   background: var(--dash-cream);
 }
 
+.dash-feature-empty {
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+}
+
 .dash-feature-copy {
   display: flex;
   flex-direction: column;
