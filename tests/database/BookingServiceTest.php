@@ -182,6 +182,35 @@ final class BookingServiceTest extends CIUnitTestCase
         $this->assertTrue($available['11:00']);
     }
 
+    public function testTimeOptionsListFreeStylistsAndEmptyForBlockedSlots(): void
+    {
+        $this->insertAppointment('10:00:00', '11:00:00');
+
+        $options = array_column((new BookingService())->timeOptions($this->serviceId, $this->date), null, 'time');
+
+        $this->assertSame([
+            ['stylist_id' => $this->stylistId, 'stylist_name' => 'Jane Stylist'],
+        ], $options['09:30']['stylists']);
+        $this->assertSame([], $options['10:30']['stylists']);
+    }
+
+    public function testBookingWithChosenStylistAssignsThatStylist(): void
+    {
+        $other = $this->insertStylist('Zoe', 'Stylist', 'zoe@example.test');
+
+        $booking = (new BookingService())->book($this->insertCustomer(), $this->serviceId, $other, $this->date, '10:00');
+
+        $this->assertSame($other, $booking['appointment']['stylist_id']);
+    }
+
+    public function testBookingWithBusyChosenStylistIsRejected(): void
+    {
+        $this->insertAppointment('10:00:00', '11:00:00');
+
+        $this->expectException(RuntimeException::class);
+        (new BookingService())->book($this->insertCustomer(), $this->serviceId, $this->stylistId, $this->date, '10:30');
+    }
+
     public function testDateOptionsMarkFullyBlockedDateUnavailable(): void
     {
         $this->insertAppointment('09:00:00', '12:00:00');
@@ -212,6 +241,39 @@ final class BookingServiceTest extends CIUnitTestCase
 
         $this->assertArrayHasKey($far, $dates);
         $this->assertFalse($dates[$far]['available']);
+    }
+
+    private function insertStylist(string $first, string $last, string $email): int
+    {
+        $now = date('Y-m-d H:i:s');
+
+        $this->db->table('users')->insert([
+            'first_name' => $first,
+            'last_name' => $last,
+            'email' => $email,
+            'phone' => '09170000002',
+            'password_hash' => password_hash('secret', PASSWORD_DEFAULT),
+            'role' => 'stylist',
+            'is_active' => 1,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        $id = (int) $this->db->insertID();
+
+        $this->db->table('stylist_skills')->insert([
+            'stylist_id' => $id,
+            'service_id' => $this->serviceId,
+        ]);
+
+        $this->db->table('stylist_schedules')->insert([
+            'stylist_id' => $id,
+            'day_of_week' => (int) date('w', strtotime($this->date)),
+            'start_time' => '09:00:00',
+            'end_time' => '12:00:00',
+            'is_working_day' => 1,
+        ]);
+
+        return $id;
     }
 
     private function insertCustomer(): int

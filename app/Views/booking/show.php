@@ -7,6 +7,22 @@ $endLabel = $time === '' ? '' : date('g:i A', strtotime($date . ' ' . $time) + (
 $activeMonth = date('Y-m', strtotime($date));
 $daysByDate = array_column($dates, null, 'date');
 $firstOpen = [];
+$selectedStaff = 'Any available stylist';
+
+if ($time !== '' && $stylistId > 0) {
+    foreach ($times as $option) {
+        if ($option['time'] !== $time) {
+            continue;
+        }
+
+        foreach ($option['stylists'] as $stylist) {
+            if ((int) $stylist['stylist_id'] === $stylistId) {
+                $selectedStaff = $stylist['stylist_name'];
+                break 2;
+            }
+        }
+    }
+}
 
 foreach ($dates as $day) {
     $monthKey = substr($day['date'], 0, 7);
@@ -94,6 +110,7 @@ foreach ($dates as $day) {
                     'service' => $service,
                     'date' => $date,
                     'time' => $time,
+                    'stylistId' => $stylistId,
                     'times' => $times,
                     'hasOpenTimes' => $hasOpenTimes,
                 ]) ?>
@@ -106,6 +123,7 @@ foreach ($dates as $day) {
             <p class="row-muted" data-summary-date><?= esc(date('l, F j, Y', strtotime($date))) ?></p>
             <p class="row-muted" data-selected-time><?= $time === '' ? 'No time selected' : esc($selectedLabel) ?></p>
             <p class="summary-end" data-ends-at<?= $time === '' ? ' hidden' : '' ?>><?= $time === '' ? '' : 'Ends at ' . esc($endLabel) ?></p>
+            <p class="row-muted" data-selected-staff><?= esc($selectedStaff) ?></p>
 
             <div class="summary-rows">
                 <div><span>Service price</span><strong>₱<?= esc(number_format((float) $service['price'], 2)) ?></strong></div>

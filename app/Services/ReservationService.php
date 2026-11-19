@@ -32,6 +32,7 @@ class ReservationService
 
     private const STATUS_TIMESTAMP = [
         'confirmed' => 'confirmed_at',
+        'in_progress' => 'started_at',
         'cancelled' => 'cancelled_at',
         'expired' => 'expired_at',
         'completed' => 'completed_at',
@@ -340,6 +341,8 @@ class ReservationService
                 throw new RuntimeException('That status change is not allowed.');
             }
 
+            $this->assertTransitionTiming($appointment, $to);
+
             $now = date('Y-m-d H:i:s');
             $update = ['status' => $to, 'updated_at' => $now];
 
@@ -435,6 +438,40 @@ class ReservationService
             $this->db->transRollback();
 
             throw $e;
+        }
+    }
+
+    /**
+     * Check-in is a real-world attendance action: it opens at the scheduled
+     * start and closes when the slot ends. Completion cannot precede the
+     * scheduled end. Applies to stylists and staff acting on their behalf.
+     *
+     * @param array<string, mixed> $appointment
+     */
+    private function assertTransitionTiming(array $appointment, string $to): void
+    {
+        if (! in_array($to, ['in_progress', 'completed'], true)) {
+            return;
+        }
+
+        $start = strtotime($appointment['appointment_date'] . ' ' . $appointment['start_time']);
+        $end = strtotime($appointment['appointment_date'] . ' ' . $appointment['end_time']);
+        $now = time();
+
+        if ($to === 'in_progress') {
+            if ($now < $start) {
+                throw new RuntimeException('Check-in opens at ' . date('g:i A', $start) . '.');
+            }
+
+            if ($now >= $end) {
+                throw new RuntimeException('This appointment has already ended.');
+            }
+
+            return;
+        }
+
+        if ($now < $end) {
+            throw new RuntimeException('Completion opens at ' . date('g:i A', $end) . '.');
         }
     }
 

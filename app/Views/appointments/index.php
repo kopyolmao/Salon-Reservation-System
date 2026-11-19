@@ -6,6 +6,7 @@ $role = session('role');
 $isCustomer = $role === 'customer';
 $isStaff = in_array($role, ['superadmin', 'manager', 'receptionist'], true);
 $isStylist = $role === 'stylist';
+$nowTs = time();
 $statusClass = [
     'pending_payment' => 'pending',
     'confirmed' => 'confirmed',
@@ -15,12 +16,12 @@ $statusClass = [
     'expired' => 'expired',
 ];
 $statusLabel = [
-    'pending_payment' => 'Pending Payment',
+    'pending_payment' => 'Awaiting deposit',
     'confirmed' => 'Confirmed',
-    'in_progress' => 'In Progress',
+    'in_progress' => 'In service',
     'completed' => 'Completed',
     'cancelled' => 'Cancelled',
-    'expired' => 'Expired',
+    'expired' => 'Hold expired',
 ];
 $paymentClass = [
     'unpaid' => 'is-unpaid',
@@ -61,7 +62,7 @@ $paymentLabel = [
         <?= icon('info') ?>
         <div>
             <strong>Deposit and status rules</strong>
-            <p>A 20% deposit confirms a booking. Staff can check in confirmed clients, complete in-progress services, or cancel unpaid holds.</p>
+            <p>A 20% deposit confirms a booking. Check-in opens at the scheduled start and completion at the scheduled end; front desk staff may do either on the stylist's behalf.</p>
         </div>
     </div>
 <?php endif ?>
@@ -113,7 +114,20 @@ $paymentLabel = [
                     </tr>
                 <?php endif ?>
                 <?php foreach ($appointments as $appointment): ?>
-                    <?php $payment = $appointment['payment_status'] ?? 'unpaid'; ?>
+                    <?php
+                    $payment = $appointment['payment_status'] ?? 'unpaid';
+                    $scheduledStart = strtotime($appointment['appointment_date'] . ' ' . $appointment['start_time']);
+                    $scheduledEnd = strtotime($appointment['appointment_date'] . ' ' . $appointment['end_time']);
+                    $actualStart = ! empty($appointment['started_at']) ? strtotime($appointment['started_at']) : null;
+                    $actualEnd = ! empty($appointment['completed_at']) ? strtotime($appointment['completed_at']) : null;
+                    $actualMinutes = $actualStart && $actualEnd && $actualEnd >= $actualStart
+                        ? intdiv($actualEnd - $actualStart, 60)
+                        : null;
+                    $canCheckIn = $appointment['status'] === 'confirmed'
+                        && $nowTs >= $scheduledStart
+                        && $nowTs < $scheduledEnd;
+                    $canComplete = $appointment['status'] === 'in_progress' && $nowTs >= $scheduledEnd;
+                    ?>
                     <tr>
                         <?php if (! $isCustomer): ?>
                             <td data-label="Client">
@@ -131,6 +145,12 @@ $paymentLabel = [
                         <td data-label="Schedule">
                             <strong class="cell-strong"><?= esc(date('M j, Y', strtotime($appointment['appointment_date']))) ?></strong>
                             <small class="cell-muted"><?= esc(substr($appointment['start_time'], 0, 5)) ?> – <?= esc(substr($appointment['end_time'], 0, 5)) ?></small>
+                            <?php if ($actualStart !== null): ?>
+                                <small class="cell-muted">
+                                    Started <?= esc(date('g:i A', $actualStart)) ?>
+                                    <?php if ($actualMinutes !== null): ?> · took <?= esc($actualMinutes) ?> min<?php endif ?>
+                                </small>
+                            <?php endif ?>
                         </td>
                         <td data-label="Payment">
                             <span class="payment-status <?= esc($paymentClass[$payment] ?? '') ?>">
@@ -148,7 +168,7 @@ $paymentLabel = [
                                     <?php if ($appointment['status'] === 'pending_payment' && in_array($payment, ['unpaid', 'checkout_pending', 'payment_failed'], true)): ?>
                                         <a class="action-btn check" href="<?= site_url('payments/' . $appointment['id']) ?>">Pay deposit</a>
                                     <?php else: ?>
-                                        <a class="action-btn" href="<?= site_url('payments/' . $appointment['id']) ?>">Details</a>
+                                        <a class="action-btn" href="<?= site_url('appointments/' . $appointment['id']) ?>">Details</a>
                                     <?php endif ?>
                                     <?php if (in_array($appointment['status'], ['pending_payment', 'confirmed'], true) && $appointment['appointment_date'] >= date('Y-m-d')): ?>
                                         <form class="action-form" method="post" action="<?= site_url('appointments/' . $appointment['id'] . '/cancel') ?>" onsubmit="return confirm('Cancel this reservation?')">
@@ -157,19 +177,23 @@ $paymentLabel = [
                                         </form>
                                     <?php endif ?>
                                 <?php else: ?>
-                                    <?php if (($isStaff || $isStylist) && $appointment['status'] === 'confirmed'): ?>
+                                    <?php if (($isStaff || $isStylist) && $canCheckIn): ?>
                                         <form class="action-form" method="post" action="<?= site_url('appointments/' . $appointment['id'] . '/status') ?>">
                                             <?= csrf_field() ?>
                                             <input type="hidden" name="status" value="in_progress">
                                             <button class="action-btn check" type="submit">Check in</button>
                                         </form>
+                                    <?php elseif (($isStaff || $isStylist) && $appointment['status'] === 'confirmed' && $nowTs < $scheduledStart): ?>
+                                        <span class="cell-muted">Starts <?= esc(date('g:i A', $scheduledStart)) ?></span>
                                     <?php endif ?>
-                                    <?php if (($isStaff || $isStylist) && $appointment['status'] === 'in_progress'): ?>
+                                    <?php if (($isStaff || $isStylist) && $canComplete): ?>
                                         <form class="action-form" method="post" action="<?= site_url('appointments/' . $appointment['id'] . '/status') ?>">
                                             <?= csrf_field() ?>
                                             <input type="hidden" name="status" value="completed">
                                             <button class="action-btn complete" type="submit">Complete</button>
                                         </form>
+                                    <?php elseif (($isStaff || $isStylist) && $appointment['status'] === 'in_progress' && $nowTs < $scheduledEnd): ?>
+                                        <span class="cell-muted">Ends <?= esc(date('g:i A', $scheduledEnd)) ?></span>
                                     <?php endif ?>
                                     <?php if ($isStaff && in_array($appointment['status'], ['pending_payment', 'confirmed'], true)): ?>
                                         <form class="action-form" method="post" action="<?= site_url('appointments/' . $appointment['id'] . '/status') ?>">

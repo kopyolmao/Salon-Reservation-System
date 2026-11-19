@@ -4109,6 +4109,26 @@ h4 {
   border-top: 1px solid var(--border);
 }
 
+.client-row-summary {
+  grid-template-columns: 44px minmax(0, 1.4fr) minmax(80px, 0.45fr) minmax(110px, 0.55fr) 18px;
+}
+
+.client-bookings-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.client-bookings-head h4 {
+  margin-bottom: 0;
+}
+
+.staff-detail .history-list {
+  margin-top: 0;
+}
+
 /* Availability calendar */
 
 .avail-toolbar {
@@ -4463,6 +4483,14 @@ h4 {
     padding: 14px;
   }
 
+  .client-row-summary .staff-row-shift {
+    display: grid;
+  }
+
+  .client-row-summary .client-row-when {
+    display: none;
+  }
+
   .staff-detail-grid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -4492,5 +4520,358 @@ h4 {
   .avail-timeline .status {
     grid-column: 3;
     justify-self: start;
+  }
+}
+
+/* ==========================================================================
+   Customer appointment detail, reschedule, profile and receipt
+   ========================================================================== */
+
+.appt-layout,
+.reschedule-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 20px;
+  align-items: start;
+}
+
+.appt-actions {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.appt-actions .full-btn {
+  margin: 0;
+}
+
+.appt-actions .action-form {
+  display: grid;
+}
+
+.appt-actions .action-btn.cancel {
+  width: 100%;
+  justify-content: center;
+  padding: 9px 14px;
+}
+
+.appt-timeline {
+  list-style: none;
+  display: grid;
+}
+
+.appt-timeline li {
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+
+.appt-timeline li:first-child {
+  padding-top: 2px;
+  border-top: 0;
+}
+
+.appt-timeline-dot {
+  width: 8px;
+  height: 8px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: var(--champagne);
+}
+
+.appt-timeline li > div {
+  display: grid;
+  gap: 2px;
+}
+
+.appt-timeline strong {
+  font-size: 13px;
+}
+
+.appt-timeline small {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.appt-timeline time {
+  font-size: 11px;
+  color: var(--muted-light);
+  white-space: nowrap;
+}
+
+.reschedule-date-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.reschedule-date-form label {
+  display: grid;
+  gap: 5px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.reschedule-date-form input {
+  padding: 9px 11px;
+  border: 1px solid var(--field-border);
+  border-radius: 10px;
+  background: var(--white);
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.reschedule-date-form input:focus {
+  outline: none;
+  border-color: var(--champagne);
+  box-shadow: 0 0 0 3px rgba(181, 138, 79, 0.14);
+}
+
+.reschedule-days {
+  display: grid;
+  gap: 8px;
+}
+
+.reschedule-day-list {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.reschedule-day {
+  flex: 0 0 auto;
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  min-width: 54px;
+  padding: 8px 6px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--white);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 0.2s var(--ease), background 0.2s var(--ease);
+}
+
+.reschedule-day:hover {
+  border-color: var(--champagne);
+}
+
+.reschedule-day span,
+.reschedule-day small {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted-light);
+}
+
+.reschedule-day strong {
+  font-family: "Playfair Display", serif;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.reschedule-day.is-active {
+  border-color: var(--champagne);
+  background: var(--cream);
+}
+
+.profile-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.profile-layout .panel form {
+  display: grid;
+  gap: 16px;
+}
+
+.profile-layout .primary-btn,
+.profile-layout .secondary-btn {
+  justify-self: start;
+}
+
+.receipt-toolbar-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.receipt-sheet {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 32px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--white);
+  box-shadow: var(--shadow);
+}
+
+.receipt-sheet-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.receipt-sheet-head > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.receipt-sheet-head > div > div {
+  display: grid;
+  gap: 1px;
+}
+
+.receipt-sheet-head strong {
+  font-family: "Playfair Display", serif;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.receipt-sheet-head span,
+.receipt-sheet-head small {
+  font-size: 10.5px;
+  color: var(--muted-light);
+}
+
+.receipt-sheet-meta {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  text-align: right;
+}
+
+.receipt-sheet-rows {
+  padding: 10px 0 14px;
+}
+
+.receipt-sheet-totals {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--sand);
+}
+
+.receipt-sheet-totals > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.receipt-sheet-totals strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.receipt-sheet-totals .receipt-sheet-total {
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+}
+
+.receipt-sheet-total strong {
+  font-family: "Playfair Display", serif;
+  font-size: 22px;
+}
+
+.receipt-sheet-foot {
+  display: grid;
+  gap: 4px;
+  margin-top: 22px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  font-size: 10.5px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+@media (max-width: 980px) {
+  .appt-layout,
+  .reschedule-layout,
+  .profile-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .summary-card {
+    position: static;
+  }
+}
+
+@media (max-width: 560px) {
+  .appt-timeline li {
+    grid-template-columns: 12px minmax(0, 1fr);
+  }
+
+  .appt-timeline time {
+    grid-column: 2;
+  }
+
+  .receipt-sheet {
+    padding: 20px;
+  }
+
+  .receipt-sheet-head {
+    flex-direction: column;
+  }
+
+  .receipt-sheet-meta {
+    justify-items: start;
+    text-align: left;
+  }
+}
+
+@media print {
+  body {
+    background: #fff;
+  }
+
+  .sidebar,
+  .sidebar-scrim,
+  .topbar,
+  .page-heading,
+  .toast,
+  .verify-banner {
+    display: none !important;
+  }
+
+  .app,
+  .shell {
+    display: block;
+    margin: 0;
+    padding: 0;
+  }
+
+  .page {
+    padding: 0;
+  }
+
+  .receipt-sheet {
+    max-width: none;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
   }
 }

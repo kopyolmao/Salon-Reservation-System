@@ -45,6 +45,13 @@ $routes->get('book/(:num)', 'Customer\BookingController::show/$1', ['filter' => 
 $routes->post('book', 'Customer\BookingController::create', ['filter' => ['auth', 'role:customer', 'verified']]);
 $routes->post('appointments/(:num)/cancel', 'Customer\BookingController::cancel/$1', ['filter' => ['auth', 'role:customer', 'verified']]);
 
+$routes->get('appointments/(:num)', 'Customer\AppointmentController::show/$1', ['filter' => ['auth', 'role:customer']]);
+$routes->get('appointments/(:num)/receipt', 'Customer\AppointmentController::receipt/$1', ['filter' => ['auth', 'role:customer']]);
+$routes->get('appointments/(:num)/calendar', 'Customer\AppointmentController::calendar/$1', ['filter' => ['auth', 'role:customer']]);
+$routes->get('appointments/(:num)/reschedule', 'Customer\AppointmentController::reschedule/$1', ['filter' => ['auth', 'role:customer']]);
+$routes->post('appointments/(:num)/reschedule', 'Customer\AppointmentController::rescheduleSave/$1', ['filter' => ['auth', 'role:customer']]);
+$routes->get('profile', 'Customer\ProfileController::index', ['filter' => ['auth', 'role:customer']]);
+$routes->post('profile', 'Customer\ProfileController::update', ['filter' => ['auth', 'role:customer']]);
 $routes->get('payments/(:num)', 'Customer\PaymentController::show/$1', ['filter' => ['auth', 'role:customer', 'verified']]);
 $routes->post('payments/(:num)/checkout', 'Customer\PaymentController::checkout/$1', ['filter' => ['auth', 'role:customer', 'verified']]);
 $routes->get('payments/(:num)/return', 'Customer\PaymentController::complete/$1', ['filter' => ['auth', 'role:customer', 'verified']]);

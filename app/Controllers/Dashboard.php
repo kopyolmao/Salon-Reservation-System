@@ -28,7 +28,7 @@ class Dashboard extends BaseController
             ->join('services s', 's.id = appointments.service_id', 'left')
             ->join('users st', 'st.id = appointments.stylist_id', 'left')
             ->join('transactions t', 't.appointment_id = appointments.id', 'left')
-            ->whereIn('appointments.status', ['pending_payment', 'confirmed'])
+            ->whereIn('appointments.status', ['pending_payment', 'confirmed', 'in_progress'])
             ->where('appointments.appointment_date >=', date('Y-m-d'))
             ->orderBy('appointments.appointment_date', 'ASC')
             ->orderBy('appointments.start_time', 'ASC')
@@ -68,12 +68,16 @@ class Dashboard extends BaseController
             $due
         ));
 
+        [$studioDays, $studioHours] = $this->studioHours();
+
         return view('customer/dashboard', [
             'title' => 'Dashboard',
             'upcoming' => $upcoming,
             'due' => $due,
             'dueTotal' => $dueTotal,
             'recent' => $recent,
+            'studioDays' => $studioDays,
+            'studioHours' => $studioHours,
         ]);
     }
 
@@ -138,6 +142,57 @@ class Dashboard extends BaseController
     private function customerAppointments(int $customerId)
     {
         return db_connect()->table('appointments')->where('appointments.customer_id', $customerId);
+    }
+
+    /**
+     * Public opening hours derived from active stylists' schedules, so the
+     * dashboard note cannot drift from what the admin maintains.
+     *
+     * @return array{0: string, 1: string}
+     */
+    private function studioHours(): array
+    {
+        $rows = db_connect()->table('stylist_schedules sc')
+            ->select('sc.day_of_week, MIN(sc.start_time) AS opens, MAX(sc.end_time) AS closes')
+            ->join('users u', 'u.id = sc.stylist_id')
+            ->where('u.is_active', 1)
+            ->where('u.role', 'stylist')
+            ->where('sc.is_working_day', 1)
+            ->groupBy('sc.day_of_week')
+            ->get()
+            ->getResultArray();
+
+        if ($rows === []) {
+            return ['By appointment', ''];
+        }
+
+        $names = [1 => 'Mon', 2 => 'Tue', 3 => 'Wed', 4 => 'Thu', 5 => 'Fri', 6 => 'Sat', 0 => 'Sun'];
+        $working = [];
+        $opens = null;
+        $closes = null;
+
+        foreach ($rows as $row) {
+            $working[(int) $row['day_of_week']] = $names[(int) $row['day_of_week']];
+            $opens = $opens === null ? $row['opens'] : min($opens, $row['opens']);
+            $closes = $closes === null ? $row['closes'] : max($closes, $row['closes']);
+        }
+
+        $sequence = [1, 2, 3, 4, 5, 6, 0];
+        $orderedIds = array_values(array_filter($sequence, static fn (int $day): bool => isset($working[$day])));
+        $ordered = array_map(static fn (int $day): string => $working[$day], $orderedIds);
+        $contiguous = count($orderedIds) === 7
+            || ($orderedIds !== [] && array_search($orderedIds[count($orderedIds) - 1], $sequence, true) - array_search($orderedIds[0], $sequence, true) + 1 === count($orderedIds));
+
+        if (count($orderedIds) === 7) {
+            $days = 'Every day';
+        } elseif ($contiguous && count($orderedIds) > 2) {
+            $days = $ordered[0] . ' – ' . $ordered[count($ordered) - 1];
+        } else {
+            $days = implode(', ', $ordered);
+        }
+        $hours = substr((string) $opens, 0, 5) . ' – ' . substr((string) $closes, 0, 5);
+
+        return [$days, $hours];
     }
 
     private function staffAppointments()

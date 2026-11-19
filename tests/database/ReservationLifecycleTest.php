@@ -158,7 +158,11 @@ final class ReservationLifecycleTest extends CIUnitTestCase
     {
         $booking = $this->book();
         (new ReservationService())->markDepositPaid($booking['transaction']['id'], $this->paid());
+
+        $this->moveAppointmentToNow($booking['appointment']['id'], -3600, 3600);
         (new ReservationService())->transition($booking['appointment']['id'], 'in_progress');
+
+        $this->moveAppointmentToNow($booking['appointment']['id'], -7200, -60);
         (new ReservationService())->transition($booking['appointment']['id'], 'completed');
 
         $this->expectException(RuntimeException::class);
@@ -170,6 +174,8 @@ final class ReservationLifecycleTest extends CIUnitTestCase
         $booking = $this->book();
         $service = new ReservationService();
         $service->markDepositPaid($booking['transaction']['id'], $this->paid());
+
+        $this->moveAppointmentToNow($booking['appointment']['id'], -3600, 3600);
         $service->transition($booking['appointment']['id'], 'in_progress');
 
         $this->db->table('appointments')
@@ -187,6 +193,61 @@ final class ReservationLifecycleTest extends CIUnitTestCase
         $this->assertNotNull($row['completed_at']);
     }
 
+    public function testCheckInBeforeStartIsRejected(): void
+    {
+        $booking = $this->book();
+        (new ReservationService())->markDepositPaid($booking['transaction']['id'], $this->paid());
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('Check-in opens at');
+
+        (new ReservationService())->transition($booking['appointment']['id'], 'in_progress');
+    }
+
+    public function testCheckInAfterEndIsRejected(): void
+    {
+        $booking = $this->book();
+        $service = new ReservationService();
+        $service->markDepositPaid($booking['transaction']['id'], $this->paid());
+
+        $this->moveAppointmentToNow($booking['appointment']['id'], -7200, -60);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('already ended');
+
+        $service->transition($booking['appointment']['id'], 'in_progress');
+    }
+
+    public function testCheckInRecordsActualStart(): void
+    {
+        $booking = $this->book();
+        $service = new ReservationService();
+        $service->markDepositPaid($booking['transaction']['id'], $this->paid());
+
+        $this->moveAppointmentToNow($booking['appointment']['id'], -60, 1800);
+        $service->transition($booking['appointment']['id'], 'in_progress');
+
+        $row = $this->db->table('appointments')->where('id', $booking['appointment']['id'])->get()->getRowArray();
+
+        $this->assertNotNull($row['started_at']);
+        $this->assertLessThanOrEqual(time(), strtotime($row['started_at']));
+    }
+
+    public function testCompletionBeforeEndIsRejected(): void
+    {
+        $booking = $this->book();
+        $service = new ReservationService();
+        $service->markDepositPaid($booking['transaction']['id'], $this->paid());
+
+        $this->moveAppointmentToNow($booking['appointment']['id'], -600, 600);
+        $service->transition($booking['appointment']['id'], 'in_progress');
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('Completion opens at');
+
+        $service->transition($booking['appointment']['id'], 'completed');
+    }
+
     public function testSameSlotCannotBeBookedTwice(): void
     {
         $this->book();
@@ -199,7 +260,11 @@ final class ReservationLifecycleTest extends CIUnitTestCase
     {
         $booking = $this->book();
         (new ReservationService())->markDepositPaid($booking['transaction']['id'], $this->paid());
-        (new ReservationService())->transition($booking['appointment']['id'], 'in_progress');
+
+        // Slot blocking only; timing transitions have their own tests.
+        $this->db->table('appointments')
+            ->where('id', $booking['appointment']['id'])
+            ->update(['status' => 'in_progress']);
 
         $available = (new BookingService())->availableStylists($this->serviceId, $this->date, '09:00');
 
@@ -263,6 +328,23 @@ final class ReservationLifecycleTest extends CIUnitTestCase
         $this->assertTrue($service->verifyWebhookSignature($body, 't=' . $timestamp . ',te=' . $signature));
         $this->assertFalse($service->verifyWebhookSignature($body, 't=' . $timestamp . ',te=deadbeef'));
         $this->assertFalse($service->verifyWebhookSignature($body . ' ', 't=' . $timestamp . ',te=' . $signature));
+    }
+
+    private function moveAppointmentToNow(int $appointmentId, int $startOffset, int $endOffset): void
+    {
+        $start = time() + $startOffset;
+        $end = time() + $endOffset;
+        $date = date('Y-m-d', $start);
+
+        if (date('Y-m-d', $end) !== $date) {
+            $end = strtotime($date . ' 23:59:59');
+        }
+
+        $this->db->table('appointments')->where('id', $appointmentId)->update([
+            'appointment_date' => $date,
+            'start_time' => date('H:i:s', $start),
+            'end_time' => date('H:i:s', $end),
+        ]);
     }
 
     private function insertUser(string $email, string $role): int

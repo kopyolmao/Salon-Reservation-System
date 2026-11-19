@@ -32,7 +32,7 @@ class BookingService
     public function findOwned(int $appointmentId, int $customerId): ?array
     {
         $row = $this->db->table('appointments')
-            ->select('appointments.*, s.name AS service_name, s.duration_minutes, s.price, st.first_name AS stylist_first, st.last_name AS stylist_last, t.id AS transaction_id, t.total_amount, t.deposit_percentage, t.deposit_amount, t.remaining_balance, t.payment_status, t.paid_at, t.paymongo_checkout_session_id')
+            ->select('appointments.*, s.name AS service_name, s.duration_minutes, s.price, st.first_name AS stylist_first, st.last_name AS stylist_last, t.id AS transaction_id, t.total_amount, t.deposit_percentage, t.deposit_amount, t.remaining_balance, t.payment_status, t.paid_at, t.payment_method, t.paymongo_checkout_session_id')
             ->join('services s', 's.id = appointments.service_id', 'left')
             ->join('users st', 'st.id = appointments.stylist_id', 'left')
             ->join('transactions t', 't.appointment_id = appointments.id', 'left')
@@ -84,7 +84,7 @@ class BookingService
      *
      * @return list<array{date: string, weekday: string, day: string, month: string, available: bool}>
      */
-    public function dateOptions(int $serviceId): array
+    public function dateOptions(int $serviceId, ?int $stylistId = null, ?int $excludeAppointmentId = null): array
     {
         $service = $this->services->find($serviceId);
 
@@ -102,7 +102,13 @@ class BookingService
             ->join('stylist_schedules sc', 'sc.stylist_id = ss.stylist_id')
             ->where('ss.service_id', $serviceId)
             ->where('u.is_active', 1)
-            ->where('sc.is_working_day', 1)
+            ->where('sc.is_working_day', 1);
+
+        if ($stylistId !== null) {
+            $rosters->where('ss.stylist_id', $stylistId);
+        }
+
+        $rosters = $rosters
             ->orderBy('u.first_name', 'ASC')
             ->orderBy('u.last_name', 'ASC')
             ->get()
@@ -131,9 +137,13 @@ class BookingService
                 ->whereIn('stylist_id', $stylistIds)
                 ->whereIn('status', self::ACTIVE_STATUSES)
                 ->where('appointment_date >=', $start)
-                ->where('appointment_date <=', $end)
-                ->get()
-                ->getResultArray();
+                ->where('appointment_date <=', $end);
+
+            if ($excludeAppointmentId !== null) {
+                $appointmentRows->where('id !=', $excludeAppointmentId);
+            }
+
+            $appointmentRows = $appointmentRows->get()->getResultArray();
 
             foreach ($appointmentRows as $row) {
                 $booked[$row['appointment_date']][(int) $row['stylist_id']][] = $row;
@@ -170,11 +180,12 @@ class BookingService
     /**
      * 15-minute start times across the candidate stylists' shifts. Past starts
      * are omitted for today; slots where the whole service does not fit or
-     * overlaps a booking are returned with available=false.
+     * overlaps a booking are returned with available=false. Each option also
+     * lists the stylists who are free for the whole service at that minute.
      *
-     * @return list<array{time: string, label: string, available: bool}>
+     * @return list<array{time: string, label: string, available: bool, stylists: list<array{stylist_id: int, stylist_name: string}>}>
      */
-    public function timeOptions(int $serviceId, string $date): array
+    public function timeOptions(int $serviceId, string $date, ?int $stylistId = null, ?int $excludeAppointmentId = null): array
     {
         $service = $this->serviceForBooking($serviceId, $date);
 
@@ -182,13 +193,13 @@ class BookingService
             return [];
         }
 
-        $stylists = $this->getCandidateStylists($serviceId, $date);
+        $stylists = $this->getCandidateStylists($serviceId, $date, $stylistId);
 
         if ($stylists === []) {
             return [];
         }
 
-        $appointments = $this->getActiveAppointments(array_column($stylists, 'stylist_id'), $date);
+        $appointments = $this->getActiveAppointments(array_column($stylists, 'stylist_id'), $date, $excludeAppointmentId);
         $duration = (int) $service['duration_minutes'];
         $open = min(array_map(fn (array $stylist): int => $this->toMinutes($stylist['start_time']), $stylists));
         $close = max(array_map(fn (array $stylist): int => $this->toMinutes($stylist['end_time']), $stylists));
@@ -202,10 +213,13 @@ class BookingService
         $options = [];
 
         for ($minute = $from; $minute + $duration <= $close; $minute += self::SLOT_MINUTES) {
+            $free = $this->freeStylists($stylists, $appointments, $minute, $duration);
+
             $options[] = [
                 'time' => $this->formatMinutes($minute),
                 'label' => date('g:i A', strtotime($this->formatMinutes($minute))),
-                'available' => $this->freeStylists($stylists, $appointments, $minute, $duration) !== [],
+                'available' => $free !== [],
+                'stylists' => $free,
             ];
         }
 
@@ -407,6 +421,150 @@ class BookingService
     }
 
     /**
+     * Move an existing appointment to another free time with the same
+     * stylist. Payment state is untouched; an unpaid hold gets a fresh window.
+     *
+     * @return array<string, mixed>
+     */
+    public function reschedule(int $appointmentId, int $customerId, string $date, string $startTime): array
+    {
+        $appointment = $this->findOwned($appointmentId, $customerId);
+
+        if (! $appointment) {
+            throw new RuntimeException('Booking not found.');
+        }
+
+        if (! in_array($appointment['status'], ['pending_payment', 'confirmed'], true)) {
+            throw new RuntimeException('This appointment can no longer be rescheduled.');
+        }
+
+        $service = $this->services->find((int) $appointment['service_id']);
+
+        if (! $service || ! (int) $service['is_active']) {
+            throw new RuntimeException('That service is no longer offered. Please contact the salon.');
+        }
+
+        if (! $this->isValidDate($date) || $date < date('Y-m-d')) {
+            throw new RuntimeException('Please choose today or a future date.');
+        }
+
+        if (! preg_match('/^\d{1,2}:\d{2}(:\d{2})?$/', $startTime)) {
+            throw new RuntimeException('Please choose a valid time slot.');
+        }
+
+        $start = $this->toMinutes($startTime);
+        $end = $start + (int) $service['duration_minutes'];
+
+        if ((int) $service['duration_minutes'] <= 0 || $end > 24 * 60) {
+            throw new RuntimeException('Please choose a valid time slot.');
+        }
+
+        if ($date === date('Y-m-d') && $start < (int) date('G') * 60 + (int) date('i')) {
+            throw new RuntimeException('Please choose a future time slot.');
+        }
+
+        if (strtotime($appointment['appointment_date'] . ' ' . $appointment['start_time']) <= time()) {
+            throw new RuntimeException('This appointment has already started.');
+        }
+
+        $stylistId = (int) $appointment['stylist_id'];
+        $weekday = (int) date('w', strtotime($date));
+        $fromDate = $appointment['appointment_date'];
+        $fromTime = $appointment['start_time'];
+
+        $this->db->transBegin();
+
+        try {
+            $locked = $this->db->query(
+                'SELECT id, status, appointment_date, start_time FROM appointments WHERE id = ? AND customer_id = ? FOR UPDATE',
+                [$appointmentId, $customerId]
+            )->getRowArray();
+
+            if (! $locked || ! in_array($locked['status'], ['pending_payment', 'confirmed'], true)) {
+                throw new RuntimeException('This appointment can no longer be rescheduled.');
+            }
+
+            $this->db->query(
+                'SELECT id FROM stylist_schedules WHERE stylist_id = ? AND day_of_week = ? AND is_working_day = 1 FOR UPDATE',
+                [$stylistId, $weekday]
+            );
+
+            $schedule = $this->db->table('stylist_schedules')
+                ->where('stylist_id', $stylistId)
+                ->where('day_of_week', $weekday)
+                ->where('is_working_day', 1)
+                ->get()
+                ->getRowArray();
+
+            if (! $schedule) {
+                throw new RuntimeException('Your stylist is not available on that date.');
+            }
+
+            $qualified = $this->db->table('stylist_skills')
+                ->where('stylist_id', $stylistId)
+                ->where('service_id', (int) $appointment['service_id'])
+                ->countAllResults();
+
+            if ($qualified === 0) {
+                throw new RuntimeException('Your stylist can no longer perform this service.');
+            }
+
+            $timeOff = $this->db->table('time_off_requests')
+                ->where('stylist_id', $stylistId)
+                ->where('status', 'approved')
+                ->where('start_date <=', $date)
+                ->where('end_date >=', $date)
+                ->countAllResults();
+
+            if ($timeOff > 0) {
+                throw new RuntimeException('Your stylist is on leave on that date. Please choose another day.');
+            }
+
+            if ($start < $this->toMinutes($schedule['start_time']) || $end > $this->toMinutes($schedule['end_time'])) {
+                throw new RuntimeException('That time is outside your stylist\'s working hours.');
+            }
+
+            $existing = $this->db->query(
+                'SELECT start_time, end_time FROM appointments
+                 WHERE appointment_date = ? AND stylist_id = ? AND id != ? AND status IN (?, ?, ?) FOR UPDATE',
+                [$date, $stylistId, $appointmentId, self::ACTIVE_STATUSES[0], self::ACTIVE_STATUSES[1], self::ACTIVE_STATUSES[2]]
+            )->getResultArray();
+
+            if ($this->overlaps($start, $end, $existing)) {
+                throw new RuntimeException('That time is no longer available. Please choose another.');
+            }
+
+            $now = date('Y-m-d H:i:s');
+            $update = [
+                'appointment_date' => $date,
+                'start_time' => $this->formatMinutes($start),
+                'end_time' => $this->formatMinutes($end),
+                'updated_at' => $now,
+            ];
+
+            if ($locked['status'] === 'pending_payment') {
+                $update['payment_expires_at'] = date('Y-m-d H:i:s', time() + ReservationService::HOLD_MINUTES * 60);
+            }
+
+            $this->db->table('appointments')->where('id', $appointmentId)->update($update);
+            $this->db->transCommit();
+        } catch (\Throwable $e) {
+            $this->db->transRollback();
+
+            throw $e;
+        }
+
+        (new AuditService())->record('appointment.rescheduled', $customerId, 'appointment', $appointmentId, [
+            'from_date' => $fromDate,
+            'from_time' => $fromTime,
+            'to_date' => $date,
+            'to_time' => $this->formatMinutes($start),
+        ]);
+
+        return array_merge($appointment, $update);
+    }
+
+    /**
      * @return array<string, mixed>|null
      */
     private function serviceForBooking(int $serviceId, string $date): ?array
@@ -456,11 +614,10 @@ class BookingService
      *
      * @return list<array<string, mixed>>
      */
-    private function getCandidateStylists(int $serviceId, string $date): array
+    private function getCandidateStylists(int $serviceId, string $date, ?int $stylistId = null): array
     {
         $weekday = (int) date('w', strtotime($date));
-
-        return $this->db->table('stylist_skills ss')
+        $builder = $this->db->table('stylist_skills ss')
             ->select('u.id AS stylist_id, u.first_name, u.last_name, sc.start_time, sc.end_time')
             ->join('users u', 'u.id = ss.stylist_id')
             ->join('stylist_schedules sc', 'sc.stylist_id = ss.stylist_id AND sc.day_of_week = ' . $weekday)
@@ -473,7 +630,13 @@ class BookingService
             ->where('ss.service_id', $serviceId)
             ->where('u.is_active', 1)
             ->where('sc.is_working_day', 1)
-            ->where('tor.id', null)
+            ->where('tor.id', null);
+
+        if ($stylistId !== null) {
+            $builder->where('ss.stylist_id', $stylistId);
+        }
+
+        return $builder
             ->orderBy('u.first_name', 'ASC')
             ->orderBy('u.last_name', 'ASC')
             ->get()
@@ -487,19 +650,23 @@ class BookingService
      *
      * @return array<int, list<array<string, mixed>>>
      */
-    private function getActiveAppointments(array $stylistIds, string $date): array
+    private function getActiveAppointments(array $stylistIds, string $date, ?int $excludeAppointmentId = null): array
     {
         if ($stylistIds === []) {
             return [];
         }
 
-        $rows = $this->db->table('appointments')
+        $builder = $this->db->table('appointments')
             ->select('stylist_id, start_time, end_time')
             ->where('appointment_date', $date)
             ->whereIn('stylist_id', $stylistIds)
-            ->whereIn('status', self::ACTIVE_STATUSES)
-            ->get()
-            ->getResultArray();
+            ->whereIn('status', self::ACTIVE_STATUSES);
+
+        if ($excludeAppointmentId !== null) {
+            $builder->where('id !=', $excludeAppointmentId);
+        }
+
+        $rows = $builder->get()->getResultArray();
 
         $grouped = [];
 

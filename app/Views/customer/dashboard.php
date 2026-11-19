@@ -13,12 +13,12 @@ $statusClass = [
     'expired' => 'expired',
 ];
 $statusLabel = [
-    'pending_payment' => 'Pending Payment',
+    'pending_payment' => 'Awaiting deposit',
     'confirmed' => 'Confirmed',
-    'in_progress' => 'In Progress',
+    'in_progress' => 'In service',
     'completed' => 'Completed',
     'cancelled' => 'Cancelled',
-    'expired' => 'Expired',
+    'expired' => 'Hold expired',
 ];
 $paymentLabel = [
     'unpaid' => 'Deposit due',
@@ -33,6 +33,10 @@ $paymentLabel = [
 ];
 $paymentDue = $upcoming && in_array($upcoming['payment_status'], ['unpaid', 'checkout_pending', 'payment_failed'], true);
 $otherDue = array_values(array_filter($due, static fn (array $row): bool => ! $upcoming || (int) $row['id'] !== (int) $upcoming['id']));
+$isToday = $upcoming && $upcoming['appointment_date'] === date('Y-m-d');
+$canChangeUpcoming = $upcoming
+    && in_array($upcoming['status'], ['pending_payment', 'confirmed'], true)
+    && strtotime($upcoming['appointment_date'] . ' ' . $upcoming['start_time']) > time();
 ?>
 <div class="dash">
     <div class="page-heading dash-heading">
@@ -58,7 +62,7 @@ $otherDue = array_values(array_filter($due, static fn (array $row): bool => ! $u
                 </div>
 
                 <h2 id="next-appointment"><?= esc($upcoming['service_name']) ?></h2>
-                <p>with <?= esc($upcoming['stylist_first'] . ' ' . $upcoming['stylist_last']) ?></p>
+                <p><?= $isToday ? 'Today' : esc(date('l', strtotime($upcoming['appointment_date']))) ?> with <?= esc($upcoming['stylist_first'] . ' ' . $upcoming['stylist_last']) ?></p>
 
                 <dl class="dash-figures">
                     <div>
@@ -81,7 +85,11 @@ $otherDue = array_values(array_filter($due, static fn (array $row): bool => ! $u
                     <?php if ($upcoming['status'] === 'pending_payment'): ?>
                         <a class="primary-btn" href="<?= site_url('payments/' . $upcoming['id']) ?>">Pay deposit</a>
                     <?php else: ?>
-                        <a class="secondary-btn" href="<?= site_url('payments/' . $upcoming['id']) ?>">View details</a>
+                        <a class="primary-btn" href="<?= site_url('appointments/' . $upcoming['id']) ?>">View details</a>
+                    <?php endif ?>
+                    <a class="secondary-btn" href="<?= site_url('appointments/' . $upcoming['id'] . '/calendar') ?>">Add to calendar</a>
+                    <?php if ($canChangeUpcoming): ?>
+                        <a class="text-btn" href="<?= site_url('appointments/' . $upcoming['id'] . '/reschedule') ?>">Reschedule</a>
                     <?php endif ?>
                 </div>
             </div>
@@ -136,7 +144,7 @@ $otherDue = array_values(array_filter($due, static fn (array $row): bool => ! $u
                             <span class="status <?= esc($statusClass[$item['status']] ?? 'cancelled') ?>">
                                 <?= esc($statusLabel[$item['status']] ?? $item['status']) ?>
                             </span>
-                            <a class="icon-link" href="<?= site_url('payments/' . $item['id']) ?>" aria-label="View details for <?= esc($item['service_name']) ?>">
+                            <a class="icon-link" href="<?= site_url('appointments/' . $item['id']) ?>" aria-label="View details for <?= esc($item['service_name']) ?>">
                                 <?= icon('chevron-right') ?>
                             </a>
                         </li>
@@ -156,7 +164,7 @@ $otherDue = array_values(array_filter($due, static fn (array $row): bool => ! $u
                 </div>
 
                 <?php if ($otherDue === []): ?>
-                    <p class="muted-note">Nothing outstanding. Every reservation is settled.</p>
+                    <p class="muted-note"><?= $dueTotal > 0 ? 'Your deposit is included with the next appointment above.' : 'Nothing outstanding. Every reservation is settled.' ?></p>
                 <?php else: ?>
                     <ul class="due-list">
                         <?php foreach ($otherDue as $item): ?>
@@ -176,7 +184,7 @@ $otherDue = array_values(array_filter($due, static fn (array $row): bool => ! $u
                 <span class="eyebrow">THE STUDIO</span>
                 <h3>Before your visit</h3>
                 <ul class="note-list">
-                    <li><?= icon('clock') ?><span>Tuesday to Saturday, 10:00 – 19:00.</span></li>
+                    <li><?= icon('clock') ?><span><?= esc($studioDays) ?><?= $studioHours !== '' ? ', ' . esc($studioHours) : '' ?>. Studio time (Asia/Manila).</span></li>
                     <li><?= icon('wallet') ?><span>A 20% deposit confirms your slot; the balance is settled in studio.</span></li>
                     <li><?= icon('calendar') ?><span>Unpaid holds are released 15 minutes after booking.</span></li>
                 </ul>

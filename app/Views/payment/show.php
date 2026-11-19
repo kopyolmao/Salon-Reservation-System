@@ -25,6 +25,11 @@ $statusClass = [
     'cancelled' => 'cancelled',
     'expired' => 'expired',
 ][$appointment['status']] ?? 'cancelled';
+$actualStart = ! empty($appointment['started_at']) ? strtotime($appointment['started_at']) : null;
+$actualEnd = ! empty($appointment['completed_at']) ? strtotime($appointment['completed_at']) : null;
+$actualMinutes = $actualStart && $actualEnd && $actualEnd >= $actualStart
+    ? intdiv($actualEnd - $actualStart, 60)
+    : null;
 $paymentLabel = [
     'unpaid' => 'Unpaid',
     'checkout_pending' => 'Checkout open',
@@ -120,6 +125,9 @@ $paymentLabel = [
             <div class="receipt-row"><span>Date</span><strong><?= esc(date('l, M j, Y', strtotime($appointment['appointment_date']))) ?></strong></div>
             <div class="receipt-row"><span>Time</span><strong><?= esc(substr($appointment['start_time'], 0, 5)) ?> – <?= esc(substr($appointment['end_time'], 0, 5)) ?></strong></div>
             <div class="receipt-row"><span>Duration</span><strong><?= esc($appointment['duration_minutes']) ?> min</strong></div>
+            <?php if ($actualMinutes !== null): ?>
+                <div class="receipt-row"><span>Actual session</span><strong><?= esc(date('g:i A', $actualStart)) ?> – <?= esc(date('g:i A', $actualEnd)) ?> (<?= esc($actualMinutes) ?> min)</strong></div>
+            <?php endif ?>
             <div class="receipt-row"><span>Payment status</span><strong><?= esc($paymentLabel) ?></strong></div>
             <?php if ($pending && $deadline): ?>
                 <div class="receipt-row"><span>Pay before</span><strong><?= esc(date('M j, g:i A', strtotime($deadline))) ?></strong></div>

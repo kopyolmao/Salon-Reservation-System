@@ -220,6 +220,59 @@ class VerificationService
         }
     }
 
+    /**
+     * Change the address on an already-verified account and require a fresh
+     * verification. The old address is restored if the code cannot be sent.
+     */
+    public function changeEmailAddress(int $userId, string $email, ?string $ipAddress = null): void
+    {
+        $email = strtolower(trim($email));
+
+        if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            throw new RuntimeException('Enter a valid email address.');
+        }
+
+        $user = $this->db->table('users')->where('id', $userId)->get()->getRowArray();
+
+        if (! $user) {
+            throw new RuntimeException('Account not found.');
+        }
+
+        if (strtolower((string) $user['email']) === $email) {
+            return;
+        }
+
+        $taken = $this->db->table('users')
+            ->where('email', $email)
+            ->where('id !=', $userId)
+            ->countAllResults();
+
+        if ($taken > 0) {
+            throw new RuntimeException('An account with this email already exists.');
+        }
+
+        $oldEmail = $user['email'];
+        $oldVerifiedAt = $user['email_verified_at'];
+
+        $this->db->table('users')
+            ->where('id', $userId)
+            ->update(['email' => $email, 'email_verified_at' => null, 'updated_at' => date('Y-m-d H:i:s')]);
+
+        try {
+            $this->sendCode($userId, $email, $ipAddress);
+        } catch (Throwable $e) {
+            $this->db->table('users')
+                ->where('id', $userId)
+                ->update([
+                    'email' => $oldEmail,
+                    'email_verified_at' => $oldVerifiedAt,
+                    'updated_at' => date('Y-m-d H:i:s'),
+                ]);
+
+            throw $e;
+        }
+    }
+
     private function assertCanSend(int $userId, ?string $ipAddress): void
     {
         $now = time();

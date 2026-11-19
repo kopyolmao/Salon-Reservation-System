@@ -68,7 +68,7 @@ A server-rendered PHP 8.2 application on CodeIgniter 4.7.4 with MySQL. It is a s
 | Customer | Self-registered account | Verify email, book, pay deposit, view own bookings, cancel own eligible bookings |
 | Stylist | Service provider | View own appointments, search/filter them, move own `confirmed` → `in_progress` → `completed` |
 | Receptionist | Front desk | View all appointments, update any appointment status, view clients, staff, services |
-| Manager | Salon manager | Receptionist capabilities plus add/edit/deactivate services and add staff |
+| Manager | Salon manager | Receptionist capabilities plus add/edit/deactivate services and add/deactivate/reactivate staff |
 | Superadmin | Owner | Same as manager; displayed as "Owner" |
 
 Customers can only reach their own appointments and payments. Every ownership check is enforced server-side, not by hiding UI.
@@ -140,6 +140,7 @@ Customers can only reach their own appointments and payments. Every ownership ch
 | FR-S3 | Manager and superadmin shall add, edit, deactivate, and reactivate services; other staff roles shall view the catalog only. |
 | FR-S4 | Service deactivation shall hide the service from booking while preserving historical appointments; services shall not be hard-deleted. |
 | FR-S5 | Manager and superadmin shall add a stylist with name, unique email, mobile number, temporary password, at least one active service, at least one working day, and a shift whose end is after its start. |
+| FR-S6 | Staff deactivation shall preserve the account and appointment history, block sign-in and new bookings, and be reversible; staff shall not be hard-deleted. |
 
 ### 3.4 Booking and availability
 
@@ -189,6 +190,8 @@ Customers can only reach their own appointments and payments. Every ownership ch
 | FR-L8 | Active reservations (`pending_payment`, `confirmed`, `in_progress`) shall block their slot; `completed`, `cancelled`, and `expired` shall not. |
 | FR-L9 | A `confirmed` or `in_progress` reservation whose end time has passed shall be completed automatically on page requests or by the scheduled command. |
 | FR-L10 | Every state change shall be audited with `appointment.status_changed`, `appointment.cancelled`, or `appointment.expired`. |
+| FR-L11 | Check-in shall be allowed only from the scheduled start time until before the scheduled end time; completion shall be allowed only from the scheduled end time onward. |
+| FR-L12 | Check-in shall record `started_at`, completion shall record `completed_at`, and the appointment list shall show the actual start time and elapsed duration once available. |
 
 ### 3.7 Staff operations
 
@@ -199,8 +202,8 @@ Customers can only reach their own appointments and payments. Every ownership ch
 | FR-O3 | Stylists shall see only their own appointments. |
 | FR-O4 | Staff shall update appointment status through `ReservationService`; clients shall not receive a status-change form. |
 | FR-O5 | A stylist may only update their own appointments and only to `in_progress` or `completed`. |
-| FR-O6 | Receptionist, manager, and superadmin may update any appointment within allowed transitions. |
-| FR-O7 | The clients list shall be read-only and restricted to receptionist, manager, and superadmin; the services list shall include stylists, and the staff list shall exclude stylists; management controls on services and staff shall be limited to manager and superadmin. |
+| FR-O6 | Receptionist, manager, and superadmin may update any appointment within allowed transitions, including check-in and completion on behalf of the assigned stylist, subject to the scheduled timing rules. |
+| FR-O7 | The clients list shall be read-only and restricted to receptionist, manager, and superadmin; the services list shall include stylists, and the staff list shall exclude stylists; management controls on services and staff shall be limited to manager and superadmin, including staff deactivate/reactivate. |
 
 ### 3.8 Customer self-service
 

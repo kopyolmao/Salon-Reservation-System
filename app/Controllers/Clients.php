@@ -14,18 +14,51 @@ class Clients extends BaseController
             ->get()
             ->getResultArray();
 
-        $counts = $db->table('appointments')
-            ->select('customer_id, COUNT(*) AS total')
-            ->groupBy('customer_id')
+        $appointments = $db->table('appointments')
+            ->select('appointments.id, appointments.customer_id, appointments.appointment_date, appointments.start_time, appointments.status, s.name AS service_name, st.first_name AS stylist_first, st.last_name AS stylist_last')
+            ->join('services s', 's.id = appointments.service_id', 'left')
+            ->join('users st', 'st.id = appointments.stylist_id', 'left')
+            ->orderBy('appointments.appointment_date', 'ASC')
+            ->orderBy('appointments.start_time', 'ASC')
             ->get()
             ->getResultArray();
 
-        $countMap = array_column($counts, 'total', 'customer_id');
+        $bookings = [];
+        foreach ($appointments as $appointment) {
+            $bookings[(int) $appointment['customer_id']][] = $appointment;
+        }
+
+        $today = date('Y-m-d');
+        $planning = ['pending_payment', 'confirmed', 'in_progress'];
+        $summaries = [];
+
+        foreach ($customers as $customer) {
+            $rows = $bookings[(int) $customer['id']] ?? [];
+            $next = null;
+            $last = null;
+
+            foreach ($rows as $row) {
+                if ($next === null && $row['appointment_date'] >= $today && in_array($row['status'], $planning, true)) {
+                    $next = $row;
+                }
+
+                if ($row['appointment_date'] <= $today && $row['status'] === 'completed') {
+                    $last = $row;
+                }
+            }
+
+            $summaries[(int) $customer['id']] = [
+                'count' => count($rows),
+                'next' => $next,
+                'last' => $last,
+            ];
+        }
 
         return view('clients/index', [
             'title' => 'Clients',
             'customers' => $customers,
-            'countMap' => $countMap,
+            'bookings' => $bookings,
+            'summaries' => $summaries,
         ]);
     }
 }

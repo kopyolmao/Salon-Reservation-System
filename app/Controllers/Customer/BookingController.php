@@ -64,6 +64,8 @@ class BookingController extends BaseController
             $time = '';
         }
 
+        $stylistId = (int) ($this->request->getGet('stylist_id') ?? 0);
+
         $months = [];
 
         foreach ($dates as $option) {
@@ -78,6 +80,7 @@ class BookingController extends BaseController
             'dates' => $dates,
             'months' => $months,
             'times' => $times,
+            'stylistId' => $stylistId,
             'hasOpenTimes' => $openTimes !== [],
         ]);
     }
@@ -102,6 +105,7 @@ class BookingController extends BaseController
             'service' => $service,
             'date' => $date,
             'time' => '',
+            'stylistId' => 0,
             'times' => $times,
             'hasOpenTimes' => in_array(true, array_column($times, 'available'), true),
         ]);
@@ -113,24 +117,33 @@ class BookingController extends BaseController
             'service_id' => 'required|is_natural_no_zero',
             'appointment_date' => 'required|valid_date[Y-m-d]',
             'time' => 'required|regex_match[/^\d{1,2}:\d{2}$/]',
+            'stylist_id' => 'permit_empty|is_natural_no_zero',
         ])) {
             return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
         }
 
         $serviceId = (int) $this->request->getPost('service_id');
+        $stylistId = (int) $this->request->getPost('stylist_id');
         $date = (string) $this->request->getPost('appointment_date');
         $time = (string) $this->request->getPost('time');
 
         try {
-            $booking = (new BookingService())->bookAt(
-                (int) session('user_id'),
-                $serviceId,
-                $date,
-                $time
-            );
+            $bookings = new BookingService();
+
+            // A chosen stylist is verified inside book(); an empty choice lets
+            // the service assign the first free stylist.
+            $booking = $stylistId > 0
+                ? $bookings->book((int) session('user_id'), $serviceId, $stylistId, $date, $time)
+                : $bookings->bookAt((int) session('user_id'), $serviceId, $date, $time);
         } catch (RuntimeException $e) {
+            $query = '?date=' . urlencode($date) . '&time=' . urlencode($time);
+
+            if ($stylistId > 0) {
+                $query .= '&stylist_id=' . $stylistId;
+            }
+
             return redirect()
-                ->to('/book/' . $serviceId . '?date=' . urlencode($date) . '&time=' . urlencode($time))
+                ->to('/book/' . $serviceId . $query)
                 ->withInput()
                 ->with('error', $e->getMessage());
         }

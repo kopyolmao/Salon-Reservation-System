@@ -290,6 +290,28 @@ final class ManagementTest extends CIUnitTestCase
         $this->assertNotNull($row['completed_at']);
     }
 
+    public function testClientsPageShowsBookingHistoryInCompactRows(): void
+    {
+        $manager = $this->insertUser('manager');
+        $stylist = $this->insertUser('stylist', 'Client Stylist');
+        $customer = $this->insertUser('customer', 'History Client');
+        $serviceId = $this->insertService();
+        $appointmentId = $this->insertAppointment($customer, $stylist, $serviceId);
+
+        $this->db->table('appointments')->where('id', $appointmentId)->update([
+            'appointment_date' => date('Y-m-d', strtotime('-2 days')),
+            'status' => 'completed',
+        ]);
+
+        $result = $this->withSession($this->sessionFor($manager, 'manager'))->get('clients');
+
+        $result->assertOK();
+        $result->assertSee('History Client');
+        $result->assertSee('Recent bookings');
+        $result->assertSee('Staff Test Service');
+        $result->assertSee('Completed');
+    }
+
     public function testTwoClientsMayShareNameWithDifferentEmails(): void
     {
         $this->insertUser('customer', 'Same Name', 'first@example.test');

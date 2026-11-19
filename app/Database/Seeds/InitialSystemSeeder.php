@@ -9,13 +9,16 @@ class InitialSystemSeeder extends Seeder
     public function run()
     {
         // shortcut: shared demo password; override seed.adminEmail/seed.adminPassword and change staff passwords before deploying.
-        $password = password_hash(env('seed.adminPassword', 'ChangeMe123!'), PASSWORD_DEFAULT);
+        $password = password_hash(env('seed.adminPassword', 'Password123!'), PASSWORD_DEFAULT);
         $now = date('Y-m-d H:i:s');
 
         $users = [
-            ['email' => env('seed.adminEmail', 'admin@salon.test'), 'first_name' => 'System', 'last_name' => 'Administrator', 'phone' => '0000000000', 'role' => 'superadmin'],
-            ['email' => 'maria@salon.test', 'first_name' => 'Maria', 'last_name' => 'Clara', 'phone' => '09170000001', 'role' => 'stylist'],
-            ['email' => 'ana@salon.test', 'first_name' => 'Ana', 'last_name' => 'Reyes', 'phone' => '09170000002', 'role' => 'stylist'],
+            ['email' => env('seed.adminEmail', 'admin@salon.test'), 'first_name' => 'Cherry', 'last_name' => 'Salvador', 'phone' => '0000000000', 'role' => 'superadmin'],
+            ['email' => 'jacob@salon.test', 'first_name' => 'Jacob', 'last_name' => 'Bruce', 'phone' => '09170000101', 'role' => 'stylist'],
+            ['email' => 'james@salon.test', 'first_name' => 'James', 'last_name' => 'Finch', 'phone' => '09170000102', 'role' => 'stylist'],
+            ['email' => 'keziah@salon.test', 'first_name' => 'Keziah', 'last_name' => 'Valentine', 'phone' => '09170000103', 'role' => 'stylist'],
+            ['email' => 'martin@salon.test', 'first_name' => 'Martin', 'last_name' => 'Hewitt', 'phone' => '09170000104', 'role' => 'stylist'],
+            ['email' => 'aman@salon.test', 'first_name' => 'Aman', 'last_name' => 'Hilton', 'phone' => '09170000105', 'role' => 'stylist'],
             ['email' => 'customer@salon.test', 'first_name' => 'Isabella', 'last_name' => 'Cruz', 'phone' => '09170000003', 'role' => 'customer'],
         ];
 
@@ -63,8 +66,11 @@ class InitialSystemSeeder extends Seeder
         );
 
         $skills = [
-            'maria@salon.test' => ['haircut', 'hair-color', 'facial'],
-            'ana@salon.test' => ['haircut', 'manicure', 'pedicure'],
+            'jacob@salon.test' => ['haircut', 'hair-color', 'manicure', 'pedicure', 'facial'],
+            'james@salon.test' => ['haircut', 'hair-color', 'manicure', 'pedicure', 'facial'],
+            'keziah@salon.test' => ['haircut', 'hair-color', 'manicure', 'pedicure', 'facial'],
+            'martin@salon.test' => ['haircut', 'hair-color', 'manicure', 'pedicure', 'facial'],
+            'aman@salon.test' => ['haircut', 'hair-color', 'manicure', 'pedicure', 'facial'],
         ];
 
         foreach ($skills as $email => $slugs) {
@@ -81,7 +87,7 @@ class InitialSystemSeeder extends Seeder
             }
         }
 
-        foreach (['maria@salon.test', 'ana@salon.test'] as $email) {
+        foreach (['jacob@salon.test', 'james@salon.test', 'keziah@salon.test', 'martin@salon.test', 'aman@salon.test'] as $email) {
             $stylistId = (int) $userIds[$email];
 
             for ($day = 0; $day <= 6; $day++) {
@@ -105,7 +111,7 @@ class InitialSystemSeeder extends Seeder
     private function seedDemoAppointments(array $userIds, array $serviceIds, string $now): void
     {
         $customerId = (int) $userIds['customer@salon.test'];
-        $stylistId = (int) $userIds['maria@salon.test'];
+        $stylistId = (int) $userIds['jacob@salon.test'];
         $serviceId = (int) $serviceIds['haircut'];
 
         $demos = [

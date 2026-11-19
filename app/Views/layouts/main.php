@@ -36,6 +36,7 @@ if ($loggedIn) {
 
     if ($role === 'customer') {
         $nav[] = ['book', 'plus', 'Book Appointment'];
+        $nav[] = ['profile', 'users', 'My Details'];
     }
 
     if ($isWorker) {
