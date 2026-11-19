@@ -180,15 +180,15 @@ Customers can only reach their own appointments and payments. Every ownership ch
 
 | ID | Requirement |
 |---|---|
-| FR-L1 | Appointment states shall be exactly: `pending_payment`, `confirmed`, `in_progress`, `completed`, `cancelled`, `expired`. |
-| FR-L2 | Allowed transitions shall be: `pending_payment → cancelled │ expired`; `confirmed → in_progress │ cancelled`; `in_progress → completed`; all other transitions rejected. |
+| FR-L1 | Appointment states shall be exactly: `pending_payment`, `confirmed`, `in_progress`, `completed`, `cancelled`, `expired`, `no_show`. |
+| FR-L2 | Allowed transitions shall be: `pending_payment → cancelled │ expired`; `confirmed → in_progress │ cancelled`; `in_progress → completed`; automatic close `confirmed → no_show`; all other transitions rejected. |
 | FR-L3 | `markDepositPaid` shall be the only path to `confirmed`. |
 | FR-L4 | Unpaid holds shall expire when `payment_expires_at` passes; expiry shall release the slot and mark the transaction `expired`. |
 | FR-L5 | Expiry processing on page requests shall skip rows with an open PayMongo checkout session; the scheduled command shall reconcile those rows before releasing them. |
 | FR-L6 | A customer may cancel only their own `pending_payment` or `confirmed` reservation, and only before the appointment date. |
 | FR-L7 | Cancelling a paid reservation shall set the transaction to `refund_pending`. |
-| FR-L8 | Active reservations (`pending_payment`, `confirmed`, `in_progress`) shall block their slot; `completed`, `cancelled`, and `expired` shall not. |
-| FR-L9 | A `confirmed` or `in_progress` reservation whose end time has passed shall be completed automatically on page requests or by the scheduled command. |
+| FR-L8 | Active reservations (`pending_payment`, `confirmed`, `in_progress`) shall block their slot; `completed`, `cancelled`, `expired`, and `no_show` shall not. |
+| FR-L9 | A checked-in (`in_progress`) reservation whose end time has passed shall be completed automatically. A `confirmed` reservation whose end time passed without check-in shall become `no_show` automatically. Neither automatic close may set `completed_at` on a no-show. |
 | FR-L10 | Every state change shall be audited with `appointment.status_changed`, `appointment.cancelled`, or `appointment.expired`. |
 | FR-L11 | Check-in shall be allowed only from the scheduled start time until before the scheduled end time; completion shall be allowed only from the scheduled end time onward. |
 | FR-L12 | Check-in shall record `started_at`, completion shall record `completed_at`, and the appointment list shall show the actual start time and elapsed duration once available. |
@@ -346,7 +346,6 @@ Retention: appointments, transactions, and audit logs are kept indefinitely for 
 - Multiple services per visit, add-ons, packages.
 - Rescheduling; customers cancel and rebook.
 - Customer-selected stylist.
-- No-show status and dispute handling.
 - Automatic refunds and refund execution UI.
 - Reminder, confirmation, and marketing emails.
 - Staff schedule/time-off management UI.
@@ -362,7 +361,7 @@ Retention: appointments, transactions, and audit logs are kept indefinitely for 
 | Item | Current state | Decision needed |
 |---|---|---|
 | Hold grace | 15 minutes enforced | Adopt 17-minute (15 + 2) maximum or drop it from the architecture |
-| No-show | Past active reservations auto-complete | Add `no_show` state and policy, or accept auto-complete |
+| No-show deposit | Deposit remains recorded as `deposit_paid`; no automatic refund | Staff decide whether to refund or retain it |
 | Refund procedure | `refund_pending` flag only | Who refunds, through what tool, and how it is recorded |
 | Role matrix | Manager/receptionist/superadmin share access | Exact permissions per role |
 | Email delivery | Gmail SMTP verified locally with a real OTP email | Keep the App Password out of git; use server environment variables in production |

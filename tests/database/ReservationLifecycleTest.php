@@ -169,7 +169,7 @@ final class ReservationLifecycleTest extends CIUnitTestCase
         (new ReservationService())->transition($booking['appointment']['id'], 'pending_payment');
     }
 
-    public function testPastActiveAppointmentCompletesAutomatically(): void
+    public function testPastCheckedInAppointmentCompletesAutomatically(): void
     {
         $booking = $this->book();
         $service = new ReservationService();
@@ -191,6 +191,22 @@ final class ReservationLifecycleTest extends CIUnitTestCase
 
         $row = $this->db->table('appointments')->where('id', $booking['appointment']['id'])->get()->getRowArray();
         $this->assertNotNull($row['completed_at']);
+    }
+
+    public function testUnattendedPastAppointmentBecomesNoShow(): void
+    {
+        $booking = $this->book();
+        $service = new ReservationService();
+        $service->markDepositPaid($booking['transaction']['id'], $this->paid());
+
+        $this->moveAppointmentToNow($booking['appointment']['id'], -7200, -3600);
+
+        $this->assertSame(1, $service->completePastAppointments());
+        $this->assertSame('no_show', $this->appointmentStatus($booking['appointment']['id']));
+
+        $row = $this->db->table('appointments')->where('id', $booking['appointment']['id'])->get()->getRowArray();
+        $this->assertNull($row['started_at']);
+        $this->assertNull($row['completed_at']);
     }
 
     public function testCheckInBeforeStartIsRejected(): void

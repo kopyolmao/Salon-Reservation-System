@@ -13,7 +13,7 @@ class ReservationService
 {
     public const HOLD_MINUTES = 15;
 
-    public const STATUSES = ['pending_payment', 'confirmed', 'in_progress', 'completed', 'cancelled', 'expired'];
+    public const STATUSES = ['pending_payment', 'confirmed', 'in_progress', 'completed', 'cancelled', 'expired', 'no_show'];
 
     public const ACTIVE_STATUSES = ['pending_payment', 'confirmed', 'in_progress'];
 
@@ -28,6 +28,8 @@ class ReservationService
         'cancelled' => [],
         // Expired is revived only by late-payment reconciliation.
         'expired' => [],
+        // No-show is set by the automatic close of an unattended booking.
+        'no_show' => [],
     ];
 
     private const STATUS_TIMESTAMP = [
@@ -123,8 +125,8 @@ class ReservationService
     /**
      * Close bookings whose slot has already ended.
      *
-     * shortcut: confirmed rows auto-complete as well, because no-show has no
-     * status yet; split them out when the no-show policy lands.
+     * Checked-in rows complete. Confirmed rows that never checked in become
+     * no-shows, so an unattended booking is never reported as a service.
      */
     public function completePastAppointments(int $limit = 200): int
     {
@@ -142,21 +144,40 @@ class ReservationService
             return 0;
         }
 
-        $ids = array_map(static fn (array $row): int => (int) $row['id'], $rows);
-
-        $this->db->table('appointments')
-            ->whereIn('id', $ids)
-            ->update(['status' => 'completed', 'completed_at' => $now, 'updated_at' => $now]);
+        $completed = [];
+        $noShow = [];
 
         foreach ($rows as $row) {
-            (new AuditService())->record('appointment.status_changed', null, 'appointment', (int) $row['id'], [
+            if ($row['status'] === 'in_progress') {
+                $completed[] = (int) $row['id'];
+            } else {
+                $noShow[] = (int) $row['id'];
+            }
+        }
+
+        if ($completed !== []) {
+            $this->db->table('appointments')
+                ->whereIn('id', $completed)
+                ->update(['status' => 'completed', 'completed_at' => $now, 'updated_at' => $now]);
+        }
+
+        if ($noShow !== []) {
+            $this->db->table('appointments')
+                ->whereIn('id', $noShow)
+                ->update(['status' => 'no_show', 'updated_at' => $now]);
+        }
+
+        $audit = new AuditService();
+
+        foreach ($rows as $row) {
+            $audit->record('appointment.status_changed', null, 'appointment', (int) $row['id'], [
                 'from' => $row['status'],
-                'to' => 'completed',
+                'to' => $row['status'] === 'in_progress' ? 'completed' : 'no_show',
                 'automatic' => true,
             ]);
         }
 
-        return count($ids);
+        return count($rows);
     }
 
     /**

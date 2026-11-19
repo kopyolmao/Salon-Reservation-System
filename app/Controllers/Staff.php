@@ -11,7 +11,7 @@ use Throwable;
 class Staff extends BaseController
 {
     private const WEEKDAYS = [1 => 'Mon', 2 => 'Tue', 3 => 'Wed', 4 => 'Thu', 5 => 'Fri', 6 => 'Sat', 0 => 'Sun'];
-    private const PLANNING_STATUSES = ['pending_payment', 'confirmed', 'in_progress', 'completed'];
+    private const PLANNING_STATUSES = ['pending_payment', 'confirmed', 'in_progress', 'completed', 'no_show'];
 
     public function index(): string
     {

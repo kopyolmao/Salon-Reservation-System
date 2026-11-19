@@ -7,12 +7,14 @@ $statusClass = [
     'confirmed' => 'confirmed',
     'in_progress' => 'checked',
     'completed' => 'completed',
+    'no_show' => 'cancelled',
 ];
 $statusLabel = [
     'pending_payment' => 'Pending payment',
     'confirmed' => 'Confirmed',
     'in_progress' => 'In progress',
     'completed' => 'Completed',
+    'no_show' => 'No-show',
 ];
 $calendarWeekdays = [0 => 'Sun', 1 => 'Mon', 2 => 'Tue', 3 => 'Wed', 4 => 'Thu', 5 => 'Fri', 6 => 'Sat'];
 $timeLabel = static fn (?string $time): string => $time === null ? '' : substr($time, 0, 5);

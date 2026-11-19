@@ -13,6 +13,7 @@ $statusLabels = [
     'completed' => 'Completed',
     'cancelled' => 'Cancelled',
     'expired' => 'Hold expired',
+    'no_show' => 'No-show',
 ];
 $statusClasses = [
     'pending_payment' => 'pending',
@@ -21,6 +22,7 @@ $statusClasses = [
     'completed' => 'completed',
     'cancelled' => 'cancelled',
     'expired' => 'expired',
+    'no_show' => 'cancelled',
 ];
 $paymentLabels = [
     'unpaid' => 'Unpaid',
@@ -82,6 +84,14 @@ usort($events, static fn (array $a, array $b): int => strtotime($a['at']) <=> st
         <div>
             <strong>The deposit deadline passed.</strong>
             <p>The slot was released. Book a new appointment to reserve another time.</p>
+        </div>
+    </div>
+<?php elseif ($status === 'no_show'): ?>
+    <div class="notice">
+        <?= icon('alert') ?>
+        <div>
+            <strong>This appointment was marked as a no-show.</strong>
+            <p>The reserved time passed without a check-in. Contact the salon if you think this is wrong.</p>
         </div>
     </div>
 <?php elseif ($refundPending): ?>

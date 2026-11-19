@@ -13,6 +13,7 @@ $statusLabel = [
     'completed' => 'Completed',
     'cancelled' => 'Cancelled',
     'expired' => 'Expired',
+    'no_show' => 'No-show',
 ][$appointment['status']] ?? $appointment['status'];
 $statusClass = [
     'pending_payment' => 'pending',
@@ -21,6 +22,7 @@ $statusClass = [
     'completed' => 'completed',
     'cancelled' => 'cancelled',
     'expired' => 'expired',
+    'no_show' => 'cancelled',
 ][$appointment['status']] ?? 'cancelled';
 ?>
 <div class="page-heading">

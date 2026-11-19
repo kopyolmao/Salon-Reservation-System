@@ -14,6 +14,7 @@ $statusClass = [
     'completed' => 'completed',
     'cancelled' => 'cancelled',
     'expired' => 'expired',
+    'no_show' => 'cancelled',
 ];
 $statusLabel = [
     'pending_payment' => 'Awaiting deposit',
@@ -22,6 +23,7 @@ $statusLabel = [
     'completed' => 'Completed',
     'cancelled' => 'Cancelled',
     'expired' => 'Hold expired',
+    'no_show' => 'No-show',
 ];
 $paymentClass = [
     'unpaid' => 'is-unpaid',
@@ -82,6 +84,7 @@ $paymentLabel = [
                 <option value="completed" <?= $status === 'completed' ? 'selected' : '' ?>>Completed</option>
                 <option value="cancelled" <?= $status === 'cancelled' ? 'selected' : '' ?>>Cancelled</option>
                 <option value="expired" <?= $status === 'expired' ? 'selected' : '' ?>>Expired</option>
+                <option value="no_show" <?= $status === 'no_show' ? 'selected' : '' ?>>No-show</option>
             </select>
             <button class="secondary-btn" type="submit">Filter</button>
         </form>
@@ -202,7 +205,7 @@ $paymentLabel = [
                                             <button class="action-btn cancel" type="submit">Cancel</button>
                                         </form>
                                     <?php endif ?>
-                                    <?php if (! $isCustomer && in_array($appointment['status'], ['completed', 'cancelled', 'expired'], true)): ?>
+                                    <?php if (! $isCustomer && in_array($appointment['status'], ['completed', 'cancelled', 'expired', 'no_show'], true)): ?>
                                         <span class="cell-muted">—</span>
                                     <?php endif ?>
                                 <?php endif ?>

@@ -11,6 +11,7 @@ $statusClass = [
     'completed' => 'completed',
     'cancelled' => 'cancelled',
     'expired' => 'expired',
+    'no_show' => 'cancelled',
 ];
 $statusLabel = [
     'pending_payment' => 'Awaiting deposit',
@@ -19,6 +20,7 @@ $statusLabel = [
     'completed' => 'Completed',
     'cancelled' => 'Cancelled',
     'expired' => 'Hold expired',
+    'no_show' => 'No-show',
 ];
 $paymentLabel = [
     'unpaid' => 'Deposit due',
