@@ -30,8 +30,13 @@ $routes->post('services/(:num)', 'ServiceCatalog::update/$1', ['filter' => ['aut
 $routes->post('services/(:num)/toggle', 'ServiceCatalog::toggle/$1', ['filter' => ['auth', 'role:superadmin,manager']]);
 $routes->get('clients', 'Clients::index', ['filter' => ['auth', 'role:superadmin,manager,receptionist']]);
 $routes->get('staff', 'Staff::index', ['filter' => ['auth', 'role:superadmin,manager,receptionist']]);
+$routes->get('staff/availability', 'Staff::availability', ['filter' => ['auth', 'role:superadmin,manager,receptionist']]);
 $routes->get('staff/new', 'Staff::create', ['filter' => ['auth', 'role:superadmin,manager']]);
 $routes->post('staff', 'Staff::store', ['filter' => ['auth', 'role:superadmin,manager']]);
+$routes->get('staff/(:num)/edit', 'Staff::edit/$1', ['filter' => ['auth', 'role:superadmin,manager']]);
+$routes->post('staff/(:num)', 'Staff::update/$1', ['filter' => ['auth', 'role:superadmin,manager']]);
+$routes->post('staff/(:num)/toggle', 'Staff::toggle/$1', ['filter' => ['auth', 'role:superadmin,manager']]);
+$routes->post('staff/(:num)/delete', 'Staff::delete/$1', ['filter' => ['auth', 'role:superadmin,manager']]);
 
 $routes->get('book', 'Customer\BookingController::index', ['filter' => ['auth', 'role:customer', 'verified']]);
 $routes->get('book/confirmation/(:num)', 'Customer\BookingController::confirmation/$1', ['filter' => ['auth', 'role:customer', 'verified']]);

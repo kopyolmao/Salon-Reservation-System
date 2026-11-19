@@ -37,6 +37,14 @@
         filter.addEventListener('change', function () { filter.form.submit(); });
     }
 
+    Array.prototype.forEach.call(document.querySelectorAll('[data-auto-submit]'), function (field) {
+        field.addEventListener('change', function () {
+            if (field.form) {
+                field.form.submit();
+            }
+        });
+    });
+
     var bookingForm = document.getElementById('bookingForm');
     if (bookingForm) {
         var reserve = document.getElementById('reserveButton');
@@ -44,8 +52,47 @@
         var timeDisplay = bookingForm.querySelector('[data-selected-time]');
         var summaryDate = bookingForm.querySelector('[data-summary-date]');
         var endsDisplay = bookingForm.querySelector('[data-ends-at]');
+        var staffDisplay = bookingForm.querySelector('[data-selected-staff]');
         var timePanel = document.getElementById('timePanel');
         var dateRequest = 0;
+
+        var syncStaffLabel = function () {
+            if (!staffDisplay) {
+                return;
+            }
+
+            var checked = bookingForm.querySelector('input[name="stylist_id"]:checked');
+            staffDisplay.textContent = checked ? (checked.dataset.name || 'Any available stylist') : 'Any available stylist';
+        };
+
+        var syncStaff = function (chosen) {
+            var allowed = chosen ? (chosen.dataset.stylists || '').split(',') : null;
+
+            Array.prototype.forEach.call(document.querySelectorAll('.staff-chip'), function (chip) {
+                var id = chip.dataset.stylistId;
+                var free = !allowed || id === '0' || allowed.indexOf(id) !== -1;
+                var input = chip.querySelector('input');
+
+                chip.classList.toggle('is-disabled', !free);
+
+                if (!input) {
+                    return;
+                }
+
+                input.disabled = !free;
+
+                if (!free && input.checked) {
+                    input.checked = false;
+                    var any = document.querySelector('.staff-chip[data-stylist-id="0"] input');
+
+                    if (any) {
+                        any.checked = true;
+                    }
+                }
+            });
+
+            syncStaffLabel();
+        };
 
         var syncTime = function () {
             var chosen = bookingForm.querySelector('input[name="time"]:checked');
@@ -63,11 +110,15 @@
                 reserveLabel.textContent = chosen ? 'Reserve ' + chosen.dataset.label : 'Reserve appointment';
                 reserve.disabled = !chosen;
             }
+
+            syncStaff(chosen);
         };
 
         bookingForm.addEventListener('change', function (event) {
             if (event.target && event.target.name === 'time') {
                 syncTime();
+            } else if (event.target && event.target.name === 'stylist_id') {
+                syncStaffLabel();
             }
         });
         syncTime();
@@ -105,6 +156,9 @@
 
         var selectDate = function (chip) {
             var request = ++dateRequest;
+            var keepStaff = bookingForm.querySelector('input[name="stylist_id"]:checked');
+            var keepStaffId = keepStaff ? keepStaff.value : '';
+
             timePanel.setAttribute('aria-busy', 'true');
 
             fetch(chip.dataset.timesUrl, { cache: 'no-store' })
@@ -126,6 +180,14 @@
 
                     if (summaryDate) {
                         summaryDate.textContent = chip.dataset.summary;
+                    }
+
+                    if (keepStaffId) {
+                        var kept = timePanel.querySelector('.staff-chip[data-stylist-id="' + keepStaffId + '"] input');
+
+                        if (kept && !kept.disabled) {
+                            kept.checked = true;
+                        }
                     }
 
                     syncTime();
