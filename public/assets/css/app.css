@@ -2355,7 +2355,18 @@ h4 {
   margin-top: 18px;
 }
 
-.summary-card {
+.appt-layout > aside,
+.reschedule-layout > aside {
+  position: sticky;
+  top: calc(var(--topbar-height) + 18px);
+}
+
+.appt-layout > aside .summary-card,
+.reschedule-layout > aside .summary-card {
+  position: static;
+}
+
+.payment-layout > .summary-card {
   position: sticky;
   top: calc(var(--topbar-height) + 18px);
 }
@@ -4783,6 +4794,8 @@ h4 {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .appt-layout > aside,
+  .reschedule-layout > aside,
   .summary-card {
     position: static;
   }
