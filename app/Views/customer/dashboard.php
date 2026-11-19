@@ -96,10 +96,6 @@ $canChangeUpcoming = $upcoming
 
             <figure class="dash-feature-visual">
                 <img src="<?= base_url('assets/img/lume-still-life.jpg') ?>" alt="" width="1400" height="2100" decoding="async">
-                <figcaption>
-                    <span>Next visit</span>
-                    <strong><?= esc(date('l, F j', strtotime($upcoming['appointment_date']))) ?></strong>
-                </figcaption>
             </figure>
         </section>
     <?php else: ?>
