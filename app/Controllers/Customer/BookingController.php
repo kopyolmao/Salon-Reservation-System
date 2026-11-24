@@ -18,14 +18,42 @@ class BookingController extends BaseController
             ->where('is_active', 1)
             ->orderBy('name', 'ASC')
             ->findAll();
-        $cartIds = array_values(array_unique(array_filter(
-            array_map('intval', (array) session('booking_cart_service_ids')),
-            static fn (int $id): bool => $id > 0
-        )));
+        $activeIds = array_map('intval', array_column($services, 'id'));
+        $cartIds = array_values(array_intersect(
+            array_values(array_unique(array_filter(
+                array_map('intval', (array) session('booking_cart_service_ids')),
+                static fn (int $id): bool => $id > 0
+            ))),
+            $activeIds
+        ));
+        $addons = $this->serviceAddons($activeIds);
+        $cartAddons = $this->cartAddons($cartIds, $addons);
+        $addonsByService = [];
+        $addonPrices = [];
+
+        foreach ($activeIds as $serviceId) {
+            $addonsByService[$serviceId] = [];
+        }
+
+        foreach ($addons as $addon) {
+            $addonsByService[(int) $addon['service_id']][] = $addon;
+            $addonPrices[(int) $addon['service_id']][(int) $addon['id']] = (float) $addon['price'];
+        }
+
+        $cartAddonTotal = 0.0;
+
+        foreach ($cartAddons as $serviceId => $addonIds) {
+            foreach ($addonIds as $addonId) {
+                $cartAddonTotal += $addonPrices[$serviceId][$addonId] ?? 0.0;
+            }
+        }
 
         return view('booking/index', [
             'title' => 'Book an appointment',
             'services' => $services,
+            'addonsByService' => $addonsByService,
+            'cartAddons' => $cartAddons,
+            'cartAddonTotal' => round($cartAddonTotal, 2),
             'cartServices' => array_values(array_filter(
                 $services,
                 static fn (array $service): bool => in_array((int) $service['id'], $cartIds, true)
@@ -56,17 +84,29 @@ class BookingController extends BaseController
             static fn (int $id): bool => $id > 0
         )));
 
-        if (! in_array((int) $service['id'], $cartIds, true)) {
+        $alreadyInCart = in_array((int) $service['id'], $cartIds, true);
+
+        if (! $alreadyInCart) {
             $cartIds[] = (int) $service['id'];
             session()->set('booking_cart_service_ids', $cartIds);
         }
 
+        $bookingContext = (string) $this->request->getPost('cart_context') === 'booking';
+
+        if ($bookingContext) {
+            $this->saveCartAddons((int) $service['id'], (array) $this->request->getPost('addon_ids'));
+        }
+
+        $message = $bookingContext && $alreadyInCart
+            ? 'Add-ons updated.'
+            : $service['name'] . ' added to your visit.';
+
         if ($this->request->isAJAX()) {
-            return $this->cartAjaxResponse($service['name'] . ' added to your visit.');
+            return $this->cartAjaxResponse($message);
         }
 
         return redirect()->to(session('user_id') ? '/book' : '/login#service-menu')
-            ->with('success', $service['name'] . ' added to your visit.');
+            ->with('success', $message);
     }
 
     public function removeFromCart()
@@ -77,6 +117,9 @@ class BookingController extends BaseController
             static fn (int $id): bool => $id > 0 && $id !== $serviceId
         ));
         session()->set('booking_cart_service_ids', $cartIds);
+        $cartAddons = (array) session('booking_cart_addons');
+        unset($cartAddons[$serviceId]);
+        session()->set('booking_cart_addons', $cartAddons);
 
         if ($this->request->isAJAX()) {
             return $this->cartAjaxResponse('Service removed from your visit.');
@@ -121,7 +164,26 @@ class BookingController extends BaseController
         };
         $summaryData = ['cartServices' => $cartServices];
 
-        if ($context === 'landing' || $context === 'booking') {
+        if ($context === 'booking') {
+            $addons = $this->serviceAddons($activeIds);
+            $cartAddons = $this->cartAddons($cartIds, $addons);
+            $addonPrices = [];
+
+            foreach ($addons as $addon) {
+                $addonPrices[(int) $addon['service_id']][(int) $addon['id']] = (float) $addon['price'];
+            }
+
+            $cartAddonTotal = 0.0;
+
+            foreach ($cartAddons as $cartServiceId => $addonIds) {
+                foreach ($addonIds as $addonId) {
+                    $cartAddonTotal += $addonPrices[$cartServiceId][$addonId] ?? 0.0;
+                }
+            }
+
+            $summaryData['cartAddonTotal'] = round($cartAddonTotal, 2);
+            $summaryData['signedIn'] = (bool) session('user_id');
+        } elseif ($context === 'landing') {
             $summaryData['signedIn'] = (bool) session('user_id');
         }
 
@@ -163,10 +225,34 @@ class BookingController extends BaseController
             session()->setFlashdata('error', 'One or more selected services are no longer available and were removed from your visit.');
         }
 
+        $addons = $this->serviceAddons($activeIds);
+        $cartAddons = $this->cartAddons($activeIds, $addons);
+        $addonsByService = [];
+        $addonPrices = [];
+
+        foreach ($activeIds as $serviceId) {
+            $addonsByService[$serviceId] = [];
+        }
+
+        foreach ($addons as $addon) {
+            $addonsByService[(int) $addon['service_id']][] = $addon;
+            $addonPrices[(int) $addon['service_id']][(int) $addon['id']] = (float) $addon['price'];
+        }
+
+        $total = array_sum(array_map(static fn (array $service): float => (float) $service['price'], $services));
+
+        foreach ($cartAddons as $serviceId => $addonIds) {
+            foreach ($addonIds as $addonId) {
+                $total += $addonPrices[$serviceId][$addonId] ?? 0.0;
+            }
+        }
+
         return view('booking/visit', [
             'title' => 'Plan your visit',
             'services' => $services,
-            'total' => array_sum(array_map(static fn (array $service): float => (float) $service['price'], $services)),
+            'addonsByService' => $addonsByService,
+            'cartAddons' => $cartAddons,
+            'total' => round($total, 2),
             'today' => date('Y-m-d'),
             'lastDate' => date('Y-m-d', strtotime('+' . BookingService::DATE_WINDOW_DAYS . ' days')),
         ]);
@@ -203,6 +289,7 @@ class BookingController extends BaseController
                 'service_id' => (int) $serviceId,
                 'appointment_date' => trim((string) ($session['appointment_date'] ?? '')),
                 'time' => trim((string) ($session['time'] ?? '')),
+                'addon_ids' => is_array($session['addon_ids'] ?? null) ? $session['addon_ids'] : [],
             ];
         }
 
@@ -217,6 +304,7 @@ class BookingController extends BaseController
         }
 
         session()->remove('booking_cart_service_ids');
+        session()->remove('booking_cart_addons');
 
         return redirect()->to('/book/confirmation/' . $visit['appointments'][0]['id']);
     }
@@ -384,6 +472,95 @@ class BookingController extends BaseController
                 ? (new BookingService())->visitSessions((int) $appointment['visit_id'], (int) session('user_id'))
                 : [],
         ]);
+    }
+
+    /**
+     * @param list<int> $serviceIds
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function serviceAddons(array $serviceIds): array
+    {
+        if ($serviceIds === []) {
+            return [];
+        }
+
+        return db_connect()->table('service_addons')
+            ->whereIn('service_id', $serviceIds)
+            ->where('is_active', 1)
+            ->orderBy('name', 'ASC')
+            ->get()
+            ->getResultArray();
+    }
+
+    /**
+     * Keep only add-ons that still belong to a cart service.
+     *
+     * @param list<int> $cartIds
+     * @param list<array<string, mixed>> $addons
+     *
+     * @return array<int, list<int>>
+     */
+    private function cartAddons(array $cartIds, array $addons): array
+    {
+        $allowed = [];
+
+        foreach ($addons as $addon) {
+            $allowed[(int) $addon['service_id']][] = (int) $addon['id'];
+        }
+
+        $stored = (array) session('booking_cart_addons');
+        $cartAddons = [];
+
+        foreach ($cartIds as $serviceId) {
+            $ids = array_values(array_intersect(
+                array_map('intval', (array) ($stored[$serviceId] ?? [])),
+                $allowed[$serviceId] ?? []
+            ));
+
+            if ($ids !== []) {
+                $cartAddons[$serviceId] = $ids;
+            }
+        }
+
+        session()->set('booking_cart_addons', $cartAddons);
+
+        return $cartAddons;
+    }
+
+    /**
+     * @param array<int|string, mixed> $posted
+     */
+    private function saveCartAddons(int $serviceId, array $posted): void
+    {
+        $ids = array_values(array_unique(array_filter(
+            array_map('intval', $posted),
+            static fn (int $id): bool => $id > 0
+        )));
+        $valid = [];
+
+        if ($ids !== []) {
+            $valid = array_map('intval', array_column(
+                db_connect()->table('service_addons')
+                    ->select('id')
+                    ->whereIn('id', $ids)
+                    ->where('service_id', $serviceId)
+                    ->where('is_active', 1)
+                    ->get()
+                    ->getResultArray(),
+                'id'
+            ));
+        }
+
+        $cartAddons = (array) session('booking_cart_addons');
+
+        if ($valid === []) {
+            unset($cartAddons[$serviceId]);
+        } else {
+            $cartAddons[$serviceId] = $valid;
+        }
+
+        session()->set('booking_cart_addons', $cartAddons);
     }
 
     private function isValidDate(string $date): bool

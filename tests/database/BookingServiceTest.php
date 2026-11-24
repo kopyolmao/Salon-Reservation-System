@@ -299,6 +299,87 @@ final class BookingServiceTest extends CIUnitTestCase
         $this->seeNumRecords(1, 'transactions', ['visit_id' => $visit['visit']['id']]);
     }
 
+    public function testVisitAddonsExtendSessionDurationAndTotal(): void
+    {
+        $addonId = $this->insertAddon($this->serviceId, 60);
+
+        $visit = (new BookingService())->bookVisit($this->insertCustomer(), [
+            ['service_id' => $this->serviceId, 'appointment_date' => $this->date, 'time' => '09:00', 'addon_ids' => [$addonId]],
+        ]);
+
+        $this->assertSame('10:30', $visit['appointments'][0]['end_time']);
+        $this->assertSame(800.0, $visit['transaction']['total_amount']);
+        $this->assertSame(160.0, $visit['transaction']['deposit_amount']);
+        $this->seeNumRecords(1, 'appointment_addons', [
+            'appointment_id' => $visit['appointments'][0]['id'],
+            'addon_id' => $addonId,
+        ]);
+    }
+
+    public function testRescheduleKeepsAddonDuration(): void
+    {
+        $addonId = $this->insertAddon($this->serviceId, 60);
+        $customerId = $this->insertCustomer();
+        $visit = (new BookingService())->bookVisit($customerId, [
+            ['service_id' => $this->serviceId, 'appointment_date' => $this->date, 'time' => '09:00', 'addon_ids' => [$addonId]],
+        ]);
+
+        $updated = (new BookingService())->reschedule($visit['appointments'][0]['id'], $customerId, $this->date, '10:00');
+
+        $this->assertSame('10:00', $updated['start_time']);
+        $this->assertSame('11:30', $updated['end_time']);
+    }
+
+    public function testReassignRejectsOverlapUsingAddonDuration(): void
+    {
+        $addonId = $this->insertAddon($this->serviceId, 60);
+        $visit = (new BookingService())->bookVisit($this->insertCustomer(), [
+            ['service_id' => $this->serviceId, 'appointment_date' => $this->date, 'time' => '09:00', 'addon_ids' => [$addonId]],
+        ]);
+        $other = $this->insertStylist('Zoe', 'Stylist', 'zoe@example.test');
+        $this->insertAppointment('09:30:00', '10:00:00', 'confirmed', $other);
+
+        $this->expectException(RuntimeException::class);
+        (new BookingService())->reassign($visit['appointments'][0]['id'], $other);
+    }
+
+    public function testVisitRejectsAddonBelongingToAnotherService(): void
+    {
+        $now = date('Y-m-d H:i:s');
+        $this->db->table('services')->insert([
+            'name' => 'Manicure',
+            'slug' => 'manicure',
+            'duration_minutes' => 45,
+            'price' => 750.00,
+            'is_active' => 1,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        $otherServiceId = (int) $this->db->insertID();
+        $this->db->table('service_addons')->insert([
+            'service_id' => $otherServiceId,
+            'name' => 'Gel polish',
+            'price' => 200.00,
+            'duration_minutes' => 20,
+            'is_active' => 1,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        $addonId = (int) $this->db->insertID();
+
+        try {
+            (new BookingService())->bookVisit($this->insertCustomer(), [
+                ['service_id' => $this->serviceId, 'appointment_date' => $this->date, 'time' => '09:00', 'addon_ids' => [$addonId]],
+            ]);
+            $this->fail('An add-on from another service should be rejected.');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString('no longer available', $e->getMessage());
+        }
+
+        $this->assertSame(0, $this->db->table('visits')->countAllResults());
+        $this->assertSame(0, $this->db->table('appointments')->countAllResults());
+    }
+
     public function testVisitRejectsOverlappingSessionsAndRollsBack(): void
     {
         $now = date('Y-m-d H:i:s');
@@ -425,6 +506,23 @@ final class BookingServiceTest extends CIUnitTestCase
 
         $this->assertSame($other, (int) $appointment['stylist_id']);
         $this->assertSame('11:00:00', $appointment['start_time']);
+    }
+
+    private function insertAddon(int $serviceId, int $minutes, float $price = 300.00): int
+    {
+        $now = date('Y-m-d H:i:s');
+
+        $this->db->table('service_addons')->insert([
+            'service_id' => $serviceId,
+            'name' => 'Hair gloss',
+            'price' => $price,
+            'duration_minutes' => $minutes,
+            'is_active' => 1,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        return (int) $this->db->insertID();
     }
 
     private function insertStylist(string $first, string $last, string $email): int

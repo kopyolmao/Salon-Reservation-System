@@ -1430,6 +1430,95 @@ h4 {
   font-size: 11px;
 }
 
+.service-select-form {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.service-addons {
+  margin: 0;
+  padding: 2px 18px 10px;
+  border: 0;
+}
+
+.service-addons-trigger {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-align: left;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.service-addons-trigger:hover,
+.service-addons-trigger:focus-visible {
+  color: var(--ink);
+}
+
+.service-addons-trigger small {
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.service-addons-trigger::after {
+  content: "▾";
+  float: right;
+  font-size: 9px;
+}
+
+.service-addons-trigger[aria-expanded="true"]::after {
+  content: "▴";
+}
+
+.service-addons-popover {
+  position: fixed;
+  inset: auto;
+  z-index: 60;
+  width: min(280px, calc(100vw - 24px));
+  max-height: min(60vh, 340px);
+  margin: 0;
+  padding: 10px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--white);
+  box-shadow: var(--shadow);
+}
+
+.service-addons-popover .check-grid {
+  grid-template-columns: 1fr;
+  gap: 6px;
+}
+
+.service-addons-popover .check-option {
+  min-height: 32px;
+  padding: 5px 8px;
+  font-size: 11px;
+}
+
+.service-addons-popover .check-option span {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.service-addons-popover .check-option small {
+  font-size: 10px;
+}
+
+.service-remove-row {
+  padding: 0 18px 14px;
+  text-align: right;
+}
+
 .client-card,
 .staff-card {
   padding: 20px;
@@ -1986,6 +2075,30 @@ h4 {
   background: none;
   accent-color: var(--champagne);
   box-shadow: none;
+}
+
+.check-option small {
+  color: var(--muted);
+}
+
+.visit-addons {
+  margin: 16px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.visit-addons legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.visit-addons legend small {
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 .form-panel {

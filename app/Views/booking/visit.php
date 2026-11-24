@@ -32,13 +32,44 @@ $balance = round((float) $total - $deposit, 2);
                 $date = (string) ($oldSession['appointment_date'] ?? '');
                 $time = (string) ($oldSession['time'] ?? '');
                 ?>
-                <article class="panel visit-session-card">
+                <article
+                    class="panel visit-session-card"
+                    data-session-index="<?= $index ?>"
+                    data-base-price="<?= esc((string) (float) $service['price']) ?>"
+                    data-base-duration="<?= esc((string) (int) $service['duration_minutes']) ?>"
+                >
                     <div class="visit-session-heading">
                         <span class="eyebrow">SERVICE <?= esc(str_pad((string) ($index + 1), 2, '0', STR_PAD_LEFT)) ?></span>
                         <h2><?= esc($service['name']) ?></h2>
                         <p><?= esc($service['duration_minutes']) ?> min · ₱<?= esc(number_format((float) $service['price'], 2)) ?></p>
                     </div>
                     <input type="hidden" name="sessions[<?= $index ?>][service_id]" value="<?= esc($service['id']) ?>">
+                    <?php $addons = $addonsByService[(int) $service['id']] ?? []; ?>
+                    <?php if ($addons !== []): ?>
+                        <?php
+                        $chosenAddons = isset($oldSession['addon_ids'])
+                            ? array_map('intval', (array) $oldSession['addon_ids'])
+                            : array_map('intval', (array) ($cartAddons[(int) $service['id']] ?? []));
+                        ?>
+                        <fieldset class="visit-addons">
+                            <legend>Add-ons <small>optional</small></legend>
+                            <div class="check-grid">
+                                <?php foreach ($addons as $addon): ?>
+                                    <label class="check-option">
+                                        <input
+                                            type="checkbox"
+                                            name="sessions[<?= $index ?>][addon_ids][]"
+                                            value="<?= esc($addon['id']) ?>"
+                                            data-price="<?= esc((string) (float) $addon['price']) ?>"
+                                            data-duration="<?= esc((string) (int) $addon['duration_minutes']) ?>"
+                                            <?= in_array((int) $addon['id'], $chosenAddons, true) ? 'checked' : '' ?>
+                                        >
+                                        <span><?= esc($addon['name']) ?> <small>+₱<?= esc(number_format((float) $addon['price'], 2)) ?> · +<?= esc($addon['duration_minutes']) ?> min</small></span>
+                                    </label>
+                                <?php endforeach ?>
+                            </div>
+                        </fieldset>
+                    <?php endif ?>
                     <div class="visit-session-fields">
                         <div class="auth-field">
                             <label for="session-date-<?= $index ?>">Appointment date</label>
@@ -79,17 +110,17 @@ $balance = round((float) $total - $deposit, 2);
             <span class="eyebrow">VISIT SUMMARY</span>
             <h2><?= count($services) ?> <?= count($services) === 1 ? 'service' : 'services' ?></h2>
             <ul class="visit-summary-list">
-                <?php foreach ($services as $service): ?>
-                    <li>
-                        <span><?= esc($service['name']) ?><small><?= esc($service['duration_minutes']) ?> min</small></span>
-                        <strong>₱<?= esc(number_format((float) $service['price'], 2)) ?></strong>
+                <?php foreach ($services as $index => $service): ?>
+                    <li data-summary-index="<?= $index ?>">
+                        <span><?= esc($service['name']) ?><small><span data-summary-duration><?= esc($service['duration_minutes']) ?></span> min</small></span>
+                        <strong data-summary-price>₱<?= esc(number_format((float) $service['price'], 2)) ?></strong>
                     </li>
                 <?php endforeach ?>
             </ul>
             <div class="summary-rows">
-                <div><span>Visit total</span><strong>₱<?= esc(number_format((float) $total, 2)) ?></strong></div>
-                <div><span>Deposit due (20%)</span><strong>₱<?= esc(number_format($deposit, 2)) ?></strong></div>
-                <div><span>Balance at the studio</span><strong>₱<?= esc(number_format($balance, 2)) ?></strong></div>
+                <div><span>Visit total</span><strong data-visit-total>₱<?= esc(number_format((float) $total, 2)) ?></strong></div>
+                <div><span>Deposit due (20%)</span><strong data-visit-deposit>₱<?= esc(number_format($deposit, 2)) ?></strong></div>
+                <div><span>Balance at the studio</span><strong data-visit-balance>₱<?= esc(number_format($balance, 2)) ?></strong></div>
             </div>
             <button class="primary-btn full-btn" type="submit">
                 Reserve all services

@@ -141,7 +141,13 @@ usort($events, static fn (array $a, array $b): int => strtotime($a['at']) <=> st
                 <?php if ($appointment['visit_sessions'] !== []): ?>
                     <?php foreach ($appointment['visit_sessions'] as $session): ?>
                         <div class="receipt-row">
-                            <span><?= esc($session['service_name']) ?> · <?= esc(date('M j, Y', strtotime($session['appointment_date']))) ?></span>
+                            <span>
+                                <?= esc($session['service_name']) ?>
+                                <?php if (! empty($session['addon_names'])): ?>
+                                    <small>+ <?= esc($session['addon_names']) ?></small>
+                                <?php endif ?>
+                                · <?= esc(date('M j, Y', strtotime($session['appointment_date']))) ?>
+                            </span>
                             <strong><?= esc(substr($session['start_time'], 0, 5)) ?>–<?= esc(substr($session['end_time'], 0, 5)) ?> · <?= esc(trim($session['stylist_first'] . ' ' . $session['stylist_last'])) ?></strong>
                         </div>
                     <?php endforeach ?>

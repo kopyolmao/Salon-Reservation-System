@@ -44,6 +44,30 @@ final class VerifiedBookingAccessTest extends CIUnitTestCase
         $result->assertStatus(200);
     }
 
+    public function testVisitPlannerListsServiceAddons(): void
+    {
+        $userId = $this->insertUser(date('Y-m-d H:i:s'));
+        $serviceId = $this->insertService();
+        $now = date('Y-m-d H:i:s');
+
+        $this->db->table('service_addons')->insert([
+            'service_id' => $serviceId,
+            'name' => 'Hair gloss',
+            'price' => 300.00,
+            'duration_minutes' => 20,
+            'is_active' => 1,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $session = array_merge($this->sessionFor($userId), ['booking_cart_service_ids' => [$serviceId]]);
+        $result = $this->withSession($session)->get('book/visit');
+
+        $result->assertStatus(200);
+        $result->assertSee('Hair gloss');
+        $result->assertSee('sessions[0][addon_ids][]');
+    }
+
     public function testGuestCanSelectAnActiveServiceFromLogin(): void
     {
         $serviceId = $this->insertService();
@@ -210,6 +234,201 @@ final class VerifiedBookingAccessTest extends CIUnitTestCase
 
         $result->assertStatus(200);
         $result->assertSee('No stylist is rostered');
+    }
+
+    public function testBookingMenuShowsAddonPickerOnServiceCards(): void
+    {
+        $userId = $this->insertUser(date('Y-m-d H:i:s'));
+        $this->insertServiceWithAddon();
+
+        $result = $this->withSession($this->sessionFor($userId))->get('book');
+
+        $result->assertStatus(200);
+        $result->assertSee('Choose add-ons');
+        $result->assertSee('addon_ids[]');
+
+        $body = $result->response()->getBody();
+        $this->assertStringContainsString('class="service-addons-popover"', $body);
+        $this->assertStringContainsString('popover="manual"', $body);
+        $this->assertStringContainsString('aria-expanded="false"', $body);
+        $this->assertStringNotContainsString('data-open-on-load', $body);
+        $this->assertStringNotContainsString('checked', $body);
+    }
+
+    public function testBookingMenuOpensAddonPickerWhenServiceHasSavedSelection(): void
+    {
+        $userId = $this->insertUser(date('Y-m-d H:i:s'));
+        [$serviceId, $addonId] = $this->insertServiceWithAddon();
+
+        $session = array_merge($this->sessionFor($userId), [
+            'booking_cart_service_ids' => [$serviceId],
+            'booking_cart_addons' => [$serviceId => [$addonId]],
+        ]);
+        $result = $this->withSession($session)->get('book');
+
+        $result->assertStatus(200);
+
+        $body = $result->response()->getBody();
+        $this->assertStringContainsString('data-open-on-load', $body);
+        $this->assertStringContainsString('checked', $body);
+    }
+
+    public function testBookingMenuSavesSelectedAddonsForTheVisit(): void
+    {
+        $userId = $this->insertUser(date('Y-m-d H:i:s'));
+        [$serviceId, $addonId] = $this->insertServiceWithAddon();
+
+        service('superglobals')->setCookie('csrf_cookie_name', self::CSRF);
+        Services::resetSingle('security');
+
+        $result = $this->withSession($this->sessionFor($userId))->post('book/cart/add', [
+            'csrf_test_name' => self::CSRF,
+            'service_id' => $serviceId,
+            'cart_context' => 'booking',
+            'addon_ids' => [$addonId],
+        ]);
+
+        $result->assertRedirectTo('/book');
+        $this->assertSame([$serviceId => [$addonId]], session('booking_cart_addons'));
+    }
+
+    public function testBookingMenuAjaxAddonSaveKeepsSelectionOpenAndSummary(): void
+    {
+        $userId = $this->insertUser(date('Y-m-d H:i:s'));
+        [$serviceId, $addonId] = $this->insertServiceWithAddon();
+
+        service('superglobals')->setCookie('csrf_cookie_name', self::CSRF);
+        Services::resetSingle('security');
+
+        $result = $this->withSession($this->sessionFor($userId))
+            ->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])
+            ->post('book/cart/add', [
+                'csrf_test_name' => self::CSRF,
+                'service_id' => $serviceId,
+                'cart_context' => 'booking',
+                'addon_ids' => [$addonId],
+            ]);
+
+        $result->assertStatus(200);
+        $payload = json_decode($result->response()->getBody(), true);
+
+        $this->assertSame([$serviceId], $payload['cartIds']);
+        $this->assertStringContainsString('₱300.00 add-ons', $payload['summaryHtml']);
+        $this->assertSame([$serviceId => [$addonId]], session('booking_cart_addons'));
+
+        $session = array_merge($this->sessionFor($userId), [
+            'booking_cart_service_ids' => session('booking_cart_service_ids'),
+            'booking_cart_addons' => session('booking_cart_addons'),
+        ]);
+        $page = $this->withSession($session)->get('book');
+        $body = $page->response()->getBody();
+
+        $this->assertStringContainsString('data-open-on-load', $body);
+        $this->assertStringContainsString('checked', $body);
+        $this->assertStringContainsString('data-cart-form', $body);
+        $this->assertStringContainsString('data-in-cart="1"', $body);
+        $this->assertStringContainsString('<noscript>', $body);
+        $this->assertStringContainsString('Save add-ons', $body);
+        $this->assertStringContainsString('service-addons-popover', $body);
+        $this->assertStringContainsString('services-grid', $body);
+
+        service('superglobals')->setCookie('csrf_cookie_name', $payload['csrfHash']);
+        Services::resetSingle('security');
+
+        $remove = $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])
+            ->post('book/cart/remove', [
+                'csrf_test_name' => $payload['csrfHash'],
+                'service_id' => $serviceId,
+                'cart_context' => 'booking',
+            ]);
+
+        $remove->assertStatus(200);
+        $this->assertSame([], session('booking_cart_service_ids'));
+        $this->assertSame([], session('booking_cart_addons'));
+        $this->assertStringNotContainsString('add-ons', json_decode($remove->response()->getBody(), true)['summaryHtml']);
+    }
+
+    public function testBookingMenuKeepsUnaddedAddonSelectionAsDraft(): void
+    {
+        $userId = $this->insertUser(date('Y-m-d H:i:s'));
+        $this->insertServiceWithAddon();
+
+        $result = $this->withSession($this->sessionFor($userId))->get('book');
+
+        $result->assertStatus(200);
+        $this->assertEmpty(session('booking_cart_addons'));
+        $this->assertEmpty(session('booking_cart_service_ids'));
+
+        $body = $result->response()->getBody();
+        $this->assertStringContainsString('data-in-cart="0"', $body);
+        $this->assertStringContainsString('name="addon_ids[]"', $body);
+        $this->assertStringNotContainsString('<noscript>', $body);
+        $this->assertStringNotContainsString('checked', $body);
+    }
+
+    public function testBookingMenuAjaxAddonDeselectClearsSavedAddons(): void
+    {
+        $userId = $this->insertUser(date('Y-m-d H:i:s'));
+        [$serviceId, $addonId] = $this->insertServiceWithAddon();
+
+        service('superglobals')->setCookie('csrf_cookie_name', self::CSRF);
+        Services::resetSingle('security');
+
+        $add = $this->withSession($this->sessionFor($userId))
+            ->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])
+            ->post('book/cart/add', [
+                'csrf_test_name' => self::CSRF,
+                'service_id' => $serviceId,
+                'cart_context' => 'booking',
+                'addon_ids' => [$addonId],
+            ]);
+
+        $add->assertStatus(200);
+        $this->assertSame([$serviceId => [$addonId]], session('booking_cart_addons'));
+
+        $payload = json_decode($add->response()->getBody(), true);
+        service('superglobals')->setCookie('csrf_cookie_name', $payload['csrfHash']);
+        Services::resetSingle('security');
+
+        $session = array_merge($this->sessionFor($userId), [
+            'booking_cart_service_ids' => session('booking_cart_service_ids'),
+            'booking_cart_addons' => session('booking_cart_addons'),
+        ]);
+
+        $save = $this->withSession($session)
+            ->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])
+            ->post('book/cart/add', [
+                'csrf_test_name' => $payload['csrfHash'],
+                'service_id' => $serviceId,
+                'cart_context' => 'booking',
+                'addon_ids' => [],
+            ]);
+
+        $save->assertStatus(200);
+        $saved = json_decode($save->response()->getBody(), true);
+
+        $this->assertSame('Add-ons updated.', $saved['message']);
+        $this->assertSame([$serviceId], $saved['cartIds']);
+        $this->assertSame([], session('booking_cart_addons'));
+        $this->assertStringNotContainsString('add-ons', $saved['summaryHtml']);
+    }
+
+    private function insertServiceWithAddon(): array
+    {
+        $serviceId = $this->insertService();
+        $now = date('Y-m-d H:i:s');
+
+        $this->db->table('service_addons')->insert([
+            'service_id' => $serviceId,
+            'name' => 'Hair gloss',
+            'price' => 300.00,
+            'duration_minutes' => 20,
+            'is_active' => 1,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        return [$serviceId, (int) $this->db->insertID()];
     }
 
     private function insertService(): int

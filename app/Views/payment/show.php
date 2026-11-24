@@ -122,6 +122,9 @@ $paymentLabel = [
 
         <?php if ($appointment['visit_sessions'] !== []): ?>
             <h3><?= count($appointment['visit_sessions']) ?> service<?= count($appointment['visit_sessions']) === 1 ? '' : 's' ?> in this visit</h3>
+            <?php if (count($appointment['visit_sessions']) === 1 && ! empty($appointment['visit_sessions'][0]['addon_names'])): ?>
+                <p class="row-muted">Add-ons: <?= esc($appointment['visit_sessions'][0]['addon_names']) ?></p>
+            <?php endif ?>
         <?php else: ?>
             <h3><?= esc($appointment['service_name']) ?></h3>
             <p class="row-muted">with <?= esc($appointment['stylist_first'] . ' ' . $appointment['stylist_last']) ?></p>
@@ -131,7 +134,13 @@ $paymentLabel = [
             <?php if (count($appointment['visit_sessions']) > 1): ?>
                 <?php foreach ($appointment['visit_sessions'] as $session): ?>
                     <div class="receipt-row">
-                        <span><?= esc($session['service_name']) ?> · <?= esc(date('M j, Y', strtotime($session['appointment_date']))) ?></span>
+                        <span>
+                            <?= esc($session['service_name']) ?>
+                            <?php if (! empty($session['addon_names'])): ?>
+                                <small>+ <?= esc($session['addon_names']) ?></small>
+                            <?php endif ?>
+                            · <?= esc(date('M j, Y', strtotime($session['appointment_date']))) ?>
+                        </span>
                         <strong>₱<?= esc(number_format((float) $session['price'], 2)) ?></strong>
                     </div>
                 <?php endforeach ?>

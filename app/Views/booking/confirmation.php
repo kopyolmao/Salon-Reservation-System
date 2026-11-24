@@ -50,7 +50,13 @@ $statusClass = [
             <?php if ($visitSessions !== []): ?>
                 <?php foreach ($visitSessions as $session): ?>
                     <div class="receipt-row">
-                        <span><?= esc($session['service_name']) ?> · <?= esc(date('M j', strtotime($session['appointment_date']))) ?></span>
+                        <span>
+                            <?= esc($session['service_name']) ?>
+                            <?php if (! empty($session['addon_names'])): ?>
+                                + <?= esc($session['addon_names']) ?>
+                            <?php endif ?>
+                            · <?= esc(date('M j', strtotime($session['appointment_date']))) ?>
+                        </span>
                         <strong><?= esc(substr($session['start_time'], 0, 5)) ?>–<?= esc(substr($session['end_time'], 0, 5)) ?> · <?= esc(trim($session['stylist_first'] . ' ' . $session['stylist_last'])) ?></strong>
                     </div>
                 <?php endforeach ?>

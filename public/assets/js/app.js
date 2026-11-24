@@ -251,6 +251,86 @@
         });
     });
 
+    var addonPopovers = document.querySelectorAll('.service-addons-popover');
+    var addonTriggerFor = function (popover) {
+        return document.querySelector('[popovertarget="' + popover.id + '"]');
+    };
+    var positionAddonPopover = function (popover) {
+        var trigger = addonTriggerFor(popover);
+        if (!trigger || !popover.matches(':popover-open')) {
+            return;
+        }
+
+        var rect = trigger.getBoundingClientRect();
+        var gap = 8;
+        var edge = 12;
+        var width = popover.offsetWidth;
+        var height = popover.offsetHeight;
+        var fitsAbove = rect.top >= height + gap + edge;
+        var top = fitsAbove ? rect.top - height - gap : rect.bottom + gap;
+        var left = Math.max(edge, Math.min(rect.left, window.innerWidth - width - edge));
+
+        top = Math.max(edge, Math.min(top, window.innerHeight - height - edge));
+        popover.style.top = top + 'px';
+        popover.style.left = left + 'px';
+    };
+
+    if (addonPopovers.length && 'showPopover' in HTMLElement.prototype) {
+        Array.prototype.forEach.call(addonPopovers, function (popover) {
+            var trigger = addonTriggerFor(popover);
+
+            popover.addEventListener('toggle', function (event) {
+                var open = event.newState === 'open';
+                if (trigger) {
+                    trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+                }
+                if (open) {
+                    positionAddonPopover(popover);
+                }
+            });
+
+            if (popover.hasAttribute('data-open-on-load')) {
+                popover.showPopover();
+            }
+        });
+
+        var openAddonPopovers = function () {
+            return document.querySelectorAll('.service-addons-popover:popover-open');
+        };
+
+        document.addEventListener('pointerdown', function (event) {
+            Array.prototype.forEach.call(openAddonPopovers(), function (popover) {
+                var trigger = addonTriggerFor(popover);
+                if (popover.contains(event.target) || (trigger && trigger.contains(event.target))) {
+                    return;
+                }
+                popover.hidePopover();
+            });
+        });
+
+        document.addEventListener('keydown', function (event) {
+            if (event.key !== 'Escape') {
+                return;
+            }
+
+            Array.prototype.forEach.call(openAddonPopovers(), function (popover) {
+                var trigger = addonTriggerFor(popover);
+                var hadFocus = popover.contains(document.activeElement);
+                popover.hidePopover();
+                if (hadFocus && trigger) {
+                    trigger.focus();
+                }
+            });
+        });
+
+        var repositionAddonPopovers = function () {
+            Array.prototype.forEach.call(openAddonPopovers(), positionAddonPopover);
+        };
+
+        window.addEventListener('resize', repositionAddonPopovers);
+        window.addEventListener('scroll', repositionAddonPopovers, true);
+    }
+
     var cartForms = document.querySelectorAll('form[data-cart-form]');
     var submitCartForm = function (form, retried) {
         return fetch(form.action, {
@@ -322,7 +402,144 @@
             });
     };
 
+    var cartQueue = Promise.resolve();
+    var enqueueCart = function (task) {
+        var run = cartQueue.then(task, task);
+        cartQueue = run.catch(function () {});
+        return run;
+    };
+    var setCartStatus = function (message) {
+        var status = document.querySelector('[data-cart-status]');
+        if (!status) {
+            return;
+        }
+        status.textContent = message || '';
+        status.hidden = !message;
+    };
+    var applyCartPayload = function (form, payload) {
+        var cartIds = payload.cartIds.map(Number);
+        var removedField = form.dataset.cartAction === 'remove'
+            ? form.querySelector('input[name="service_id"]')
+            : null;
+        var removedServiceId = removedField ? Number(removedField.value) : 0;
+
+        Array.prototype.forEach.call(document.querySelectorAll('form[data-cart-form]'), function (cartForm) {
+            var serviceField = cartForm.querySelector('input[name="service_id"]');
+            var serviceId = serviceField ? Number(serviceField.value) : 0;
+            var inCart = cartIds.indexOf(serviceId) !== -1;
+
+            if (cartForm.dataset.cartAction === 'remove') {
+                cartForm.hidden = !inCart;
+                return;
+            }
+
+            if (removedServiceId && serviceId === removedServiceId) {
+                Array.prototype.forEach.call(cartForm.querySelectorAll('input[name="addon_ids[]"]'), function (input) {
+                    input.checked = false;
+                });
+                var addonPopover = cartForm.querySelector('.service-addons-popover');
+                if (addonPopover && addonPopover.matches(':popover-open')) {
+                    addonPopover.hidePopover();
+                }
+            }
+
+            var booking = cartForm.dataset.cartContext === 'booking';
+            var cartButton = cartForm.querySelector('button[type="submit"]');
+            var label = cartForm.querySelector('[data-cart-label]');
+            var indicator = cartForm.querySelector('[data-cart-indicator]');
+
+            if (booking) {
+                cartForm.dataset.inCart = inCart ? '1' : '0';
+            } else {
+                cartForm.action = inCart ? cartForm.dataset.removeUrl : cartForm.dataset.addUrl;
+            }
+
+            if (cartButton) {
+                cartButton.setAttribute('aria-pressed', inCart ? 'true' : 'false');
+                cartButton.classList.toggle('is-in-cart', inCart);
+                if (booking) {
+                    cartButton.hidden = inCart;
+                }
+            }
+            if (label && !booking) {
+                label.textContent = inCart ? 'Remove from visit' : 'Add to visit';
+            }
+            if (indicator) {
+                indicator.textContent = inCart ? '−' : '+';
+            }
+        });
+
+        var summary = document.querySelector('[data-cart-summary="' + form.dataset.cartContext + '"]');
+        if (summary) {
+            summary.innerHTML = payload.summaryHtml;
+        }
+
+        setCartStatus(payload.message);
+
+        if (form.dataset.cartAction !== 'remove' && form.dataset.addonsWasOpen) {
+            var reopenPopover = document.getElementById(form.dataset.addonsWasOpen);
+            if (reopenPopover && reopenPopover.showPopover && !reopenPopover.matches(':popover-open')) {
+                reopenPopover.showPopover();
+            }
+        }
+        form.dataset.addonsWasOpen = '';
+    };
+    var refreshCart = function (form) {
+        return enqueueCart(function () {
+            return submitCartForm(form, false);
+        }).then(function (payload) {
+            applyCartPayload(form, payload);
+            return payload;
+        });
+    };
+    var autosaveAddons = function (form) {
+        if (form.dataset.addonSaving === '1') {
+            form.dataset.addonPending = '1';
+            return;
+        }
+        if (form.dataset.inCart !== '1') {
+            return;
+        }
+
+        form.dataset.addonSaving = '1';
+        form.dataset.addonPending = '0';
+        form.dataset.addonsWasOpen = '';
+        setCartStatus('Saving add-ons…');
+
+        refreshCart(form)
+            .catch(function (error) {
+                setCartStatus(error.message || 'Add-ons could not be saved. Change a selection to retry.');
+            })
+            .then(function () {
+                form.dataset.addonSaving = '0';
+                if (form.dataset.addonPending === '1' && form.dataset.inCart === '1') {
+                    autosaveAddons(form);
+                }
+            });
+    };
+
     Array.prototype.forEach.call(cartForms, function (form) {
+        form.addEventListener('pointerdown', function () {
+            var open = form.querySelector('.service-addons-popover:popover-open');
+            form.dataset.addonsWasOpen = open ? open.id : '';
+        }, true);
+
+        if (form.dataset.cartContext === 'booking' && form.dataset.cartAction !== 'remove') {
+            form.addEventListener('change', function (event) {
+                if (!event.target || event.target.name !== 'addon_ids[]') {
+                    return;
+                }
+                if (form.dataset.inCart !== '1') {
+                    return;
+                }
+
+                clearTimeout(form.addonTimer);
+                form.addonTimer = setTimeout(function () {
+                    autosaveAddons(form);
+                }, 250);
+            });
+        }
+
         form.addEventListener('submit', function (event) {
             if (!window.fetch || form.dataset.submitting === '1') {
                 if (form.dataset.submitting === '1') {
@@ -335,56 +552,30 @@
             form.dataset.submitting = '1';
 
             var button = form.querySelector('button[type="submit"]');
-            var status = document.querySelector('[data-cart-status]');
             if (button) {
                 button.disabled = true;
             }
-            if (status) {
-                status.textContent = '';
-                status.hidden = true;
+            setCartStatus('');
+
+            if (form.dataset.cartAction === 'remove') {
+                var removeField = form.querySelector('input[name="service_id"]');
+                var removeId = removeField ? Number(removeField.value) : 0;
+
+                Array.prototype.forEach.call(document.querySelectorAll('form[data-cart-form][data-cart-context="booking"]'), function (cartForm) {
+                    if (cartForm.dataset.cartAction === 'remove') {
+                        return;
+                    }
+                    var field = cartForm.querySelector('input[name="service_id"]');
+                    if (field && Number(field.value) === removeId) {
+                        clearTimeout(cartForm.addonTimer);
+                        cartForm.dataset.addonPending = '0';
+                    }
+                });
             }
 
-            submitCartForm(form, false)
-                .then(function (payload) {
-                    var cartIds = payload.cartIds.map(Number);
-
-                    Array.prototype.forEach.call(document.querySelectorAll('form[data-cart-form]'), function (cartForm) {
-                        var serviceField = cartForm.querySelector('input[name="service_id"]');
-                        var serviceId = serviceField ? Number(serviceField.value) : 0;
-                        var inCart = cartIds.indexOf(serviceId) !== -1;
-                        var cartButton = cartForm.querySelector('button[type="submit"]');
-                        var label = cartForm.querySelector('[data-cart-label]');
-                        var indicator = cartForm.querySelector('[data-cart-indicator]');
-
-                        cartForm.action = inCart ? cartForm.dataset.removeUrl : cartForm.dataset.addUrl;
-
-                        if (cartButton) {
-                            cartButton.setAttribute('aria-pressed', inCart ? 'true' : 'false');
-                            cartButton.classList.toggle('is-in-cart', inCart);
-                        }
-                        if (label) {
-                            label.textContent = inCart ? 'Remove from visit' : 'Add to visit';
-                        }
-                        if (indicator) {
-                            indicator.textContent = inCart ? '−' : '+';
-                        }
-                    });
-
-                    var summary = document.querySelector('[data-cart-summary="' + form.dataset.cartContext + '"]');
-                    if (summary) {
-                        summary.innerHTML = payload.summaryHtml;
-                    }
-
-                    if (status) {
-                        status.textContent = payload.message;
-                        status.hidden = false;
-                    }
-                })
+            refreshCart(form)
                 .catch(function (error) {
-                    if (status) {
-                        status.textContent = error.message || 'The service menu could not be updated. Please try again.';
-                        status.hidden = false;
-                    }
+                    setCartStatus(error.message || 'The service menu could not be updated. Please try again.');
                 })
                 .then(function () {
                     form.dataset.submitting = '0';
@@ -421,6 +612,52 @@
             }
         });
     });
+    var planner = document.querySelector('.visit-planner');
+    if (planner) {
+        var peso = function (value) {
+            return '₱' + value.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        };
+        var recalcVisit = function () {
+            var total = 0;
+
+            Array.prototype.forEach.call(planner.querySelectorAll('[data-session-index]'), function (card) {
+                var price = parseFloat(card.dataset.basePrice) || 0;
+                var minutes = parseInt(card.dataset.baseDuration, 10) || 0;
+
+                Array.prototype.forEach.call(card.querySelectorAll('input[name$="[addon_ids][]"]:checked'), function (box) {
+                    price += parseFloat(box.dataset.price) || 0;
+                    minutes += parseInt(box.dataset.duration, 10) || 0;
+                });
+
+                total += price;
+
+                var row = planner.querySelector('[data-summary-index="' + card.dataset.sessionIndex + '"]');
+                if (row) {
+                    row.querySelector('[data-summary-price]').textContent = peso(price);
+                    row.querySelector('[data-summary-duration]').textContent = minutes;
+                }
+            });
+
+            var deposit = Math.round(total * 0.2 * 100) / 100;
+            var totalField = planner.querySelector('[data-visit-total]');
+            var depositField = planner.querySelector('[data-visit-deposit]');
+            var balanceField = planner.querySelector('[data-visit-balance]');
+
+            if (totalField) {
+                totalField.textContent = peso(total);
+            }
+            if (depositField) {
+                depositField.textContent = peso(deposit);
+            }
+            if (balanceField) {
+                balanceField.textContent = peso(Math.round((total - deposit) * 100) / 100);
+            }
+        };
+
+        planner.addEventListener('change', recalcVisit);
+        recalcVisit();
+    }
+
     var clock = document.getElementById('topbarClock');
     if (clock) {
         var salonTime = new Intl.DateTimeFormat('en-US', {

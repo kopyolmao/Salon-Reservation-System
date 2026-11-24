@@ -142,6 +142,7 @@ Customers can only reach their own appointments and payments. Every ownership ch
 | FR-S4 | Service deactivation shall hide the service from booking while preserving historical appointments; services shall not be hard-deleted. |
 | FR-S5 | Manager and superadmin shall add a stylist with name, unique email, mobile number, temporary password, at least one active service, at least one working day, and a shift whose end is after its start. |
 | FR-S6 | Staff deactivation shall preserve the account and appointment history, block sign-in and new bookings, and be reversible; staff shall not be hard-deleted. |
+| FR-S7 | The system shall offer optional add-ons attached to one service; each selected add-on adds its duration and price to that session and is recorded on the appointment. |
 
 ### 3.4 Booking and availability
 
@@ -345,7 +346,7 @@ Retention: appointments, transactions, and audit logs are kept indefinitely for 
 ## 8. Out of Scope (Current Release)
 
 - Walk-ins, queue tickets, check-in.
-- Add-ons, packages, and nested service/sub-service catalogs.
+- Service packages and nested service/sub-service catalogs (add-ons are flat extras attached to one service).
 - Rescheduling; customers cancel and rebook.
 - Customer-selected stylist.
 - Automatic refunds and refund execution UI.

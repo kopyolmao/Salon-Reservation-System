@@ -521,6 +521,25 @@ class BookingService
                     throw new RuntimeException('One of the selected services is no longer available.');
                 }
 
+                $addonIds = array_values(array_unique(array_filter(
+                    array_map('intval', (array) ($session['addon_ids'] ?? [])),
+                    static fn (int $id): bool => $id > 0
+                )));
+                $addons = [];
+
+                if ($addonIds !== []) {
+                    $addons = $this->db->table('service_addons')
+                        ->whereIn('id', $addonIds)
+                        ->where('service_id', $serviceId)
+                        ->where('is_active', 1)
+                        ->get()
+                        ->getResultArray();
+
+                    if (count($addons) !== count($addonIds)) {
+                        throw new RuntimeException('One of the selected add-ons is no longer available.');
+                    }
+                }
+
                 $date = (string) ($session['appointment_date'] ?? '');
                 $time = (string) ($session['time'] ?? '');
 
@@ -535,6 +554,14 @@ class BookingService
                 $start = $this->toMinutes($time);
                 $this->assertSchedulableSlot($date, $start);
                 $duration = (int) $service['duration_minutes'];
+                $sessionPrice = (float) $service['price'];
+
+                foreach ($addons as $addon) {
+                    $duration += (int) $addon['duration_minutes'];
+                    $sessionPrice += (float) $addon['price'];
+                }
+
+                $sessionPrice = round($sessionPrice, 2);
                 $end = $start + $duration;
 
                 if ($duration <= 0 || $end > 24 * 60) {
@@ -632,6 +659,18 @@ class BookingService
                 ]);
 
                 $appointmentId = (int) $this->db->insertID();
+
+                foreach ($addons as $addon) {
+                    $this->db->table('appointment_addons')->insert([
+                        'appointment_id' => $appointmentId,
+                        'addon_id' => (int) $addon['id'],
+                        'name' => $addon['name'],
+                        'price' => $addon['price'],
+                        'duration_minutes' => (int) $addon['duration_minutes'],
+                        'created_at' => $now,
+                    ]);
+                }
+
                 $appointments[] = [
                     'id' => $appointmentId,
                     'reference_number' => $reference,
@@ -644,7 +683,8 @@ class BookingService
                     'start_time' => $this->formatMinutes($start),
                     'end_time' => $this->formatMinutes($end),
                     'duration_minutes' => $duration,
-                    'price' => (float) $service['price'],
+                    'price' => $sessionPrice,
+                    'addons' => $addons,
                     'status' => 'pending_payment',
                     'payment_expires_at' => $expiresAt,
                 ];
@@ -656,7 +696,7 @@ class BookingService
                     'start_time' => $this->formatMinutes($start),
                     'end_time' => $this->formatMinutes($end),
                 ];
-                $totalAmount += (float) $service['price'];
+                $totalAmount += $sessionPrice;
             }
 
             $totalAmount = round($totalAmount, 2);
@@ -733,7 +773,7 @@ class BookingService
     public function visitSessions(int $visitId, int $customerId): array
     {
         return $this->db->table('appointments a')
-            ->select('a.*, s.name AS service_name, s.duration_minutes, s.price, st.first_name AS stylist_first, st.last_name AS stylist_last')
+            ->select('a.*, s.name AS service_name, s.duration_minutes, s.price + (SELECT COALESCE(SUM(aa.price), 0) FROM appointment_addons aa WHERE aa.appointment_id = a.id) AS price, st.first_name AS stylist_first, st.last_name AS stylist_last, (SELECT GROUP_CONCAT(aa.name ORDER BY aa.id) FROM appointment_addons aa WHERE aa.appointment_id = a.id) AS addon_names')
             ->join('services s', 's.id = a.service_id', 'left')
             ->join('users st', 'st.id = a.stylist_id', 'left')
             ->where('a.visit_id', $visitId)
@@ -811,7 +851,8 @@ class BookingService
 
             $date = $appointment['appointment_date'];
             $start = $this->toMinutes($appointment['start_time']);
-            $end = $start + (int) $service['duration_minutes'];
+            // Stored end_time already carries any add-on minutes.
+            $end = $this->toMinutes($appointment['end_time']);
             $weekday = (int) date('w', strtotime($date));
 
             $qualified = $this->db->table('stylist_skills ss')
@@ -925,9 +966,11 @@ class BookingService
 
         $start = $this->toMinutes($startTime);
         $this->assertSchedulableSlot($date, $start);
-        $end = $start + (int) $service['duration_minutes'];
+        // Stored end_time already carries any add-on minutes.
+        $duration = $this->toMinutes($appointment['end_time']) - $this->toMinutes($appointment['start_time']);
+        $end = $start + $duration;
 
-        if ((int) $service['duration_minutes'] <= 0 || $end > 24 * 60) {
+        if ($duration <= 0 || $end > 24 * 60) {
             throw new RuntimeException('Please choose a valid time slot.');
         }
 
