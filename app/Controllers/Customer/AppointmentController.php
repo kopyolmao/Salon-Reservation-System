@@ -67,7 +67,7 @@ class AppointmentController extends BaseController
 
         $dates = $this->bookings->dateOptions(
             (int) $appointment['service_id'],
-            (int) $appointment['stylist_id'],
+            null,
             (int) $appointment['id']
         );
 
@@ -90,7 +90,7 @@ class AppointmentController extends BaseController
         $times = $this->bookings->timeOptions(
             (int) $appointment['service_id'],
             $date,
-            (int) $appointment['stylist_id'],
+            null,
             (int) $appointment['id']
         );
 
@@ -127,9 +127,16 @@ class AppointmentController extends BaseController
 
         $date = (string) $this->request->getPost('appointment_date');
         $time = (string) $this->request->getPost('time');
+        $stylistId = (int) ($this->request->getPost('stylist_id') ?? 0);
 
         try {
-            $this->bookings->reschedule((int) $appointment['id'], (int) session('user_id'), $date, $time);
+            $this->bookings->reschedule(
+                (int) $appointment['id'],
+                (int) session('user_id'),
+                $date,
+                $time,
+                $stylistId > 0 ? $stylistId : null
+            );
         } catch (RuntimeException $e) {
             return redirect()
                 ->to(site_url('appointments/' . $appointment['id'] . '/reschedule?date=' . urlencode($date)))
@@ -197,6 +204,10 @@ class AppointmentController extends BaseController
         if (! $appointment) {
             throw PageNotFoundException::forPageNotFound();
         }
+
+        $appointment['visit_sessions'] = ! empty($appointment['visit_id'])
+            ? $this->bookings->visitSessions((int) $appointment['visit_id'], (int) session('user_id'))
+            : [];
 
         return $appointment;
     }

@@ -88,7 +88,7 @@ $paymentLabel = [
             </select>
             <button class="secondary-btn" type="submit">Filter</button>
         </form>
-        <span class="table-count"><?= esc(count($appointments)) ?> record<?= count($appointments) === 1 ? '' : 's' ?></span>
+        <span class="table-count"><?= esc($pager->getTotal()) ?> record<?= $pager->getTotal() === 1 ? '' : 's' ?></span>
     </div>
 
     <div class="table-wrapper">
@@ -130,6 +130,7 @@ $paymentLabel = [
                         && $nowTs >= $scheduledStart
                         && $nowTs < $scheduledEnd;
                     $canComplete = $appointment['status'] === 'in_progress' && $nowTs >= $scheduledEnd;
+                    $isTransactionAnchor = (int) ($appointment['transaction_appointment_id'] ?? 0) === (int) $appointment['id'];
                     ?>
                     <tr>
                         <?php if (! $isCustomer): ?>
@@ -173,10 +174,10 @@ $paymentLabel = [
                                     <?php else: ?>
                                         <a class="action-btn" href="<?= site_url('appointments/' . $appointment['id']) ?>">Details</a>
                                     <?php endif ?>
-                                    <?php if (in_array($appointment['status'], ['pending_payment', 'confirmed'], true) && $appointment['appointment_date'] >= date('Y-m-d')): ?>
-                                        <form class="action-form" method="post" action="<?= site_url('appointments/' . $appointment['id'] . '/cancel') ?>" onsubmit="return confirm('Cancel this reservation?')">
+                                    <?php if (in_array($appointment['status'], ['pending_payment', 'confirmed'], true) && $scheduledStart > $nowTs): ?>
+                                        <form class="action-form" method="post" action="<?= site_url('appointments/' . $appointment['id'] . '/cancel') ?>" onsubmit="return confirm('<?= (int) ($appointment['visit_session_count'] ?? 0) > 1 ? 'Cancel this entire visit and all its services?' : 'Cancel this reservation?' ?>')">
                                             <?= csrf_field() ?>
-                                            <button class="action-btn cancel" type="submit">Cancel</button>
+                                            <button class="action-btn cancel" type="submit"><?= (int) ($appointment['visit_session_count'] ?? 0) > 1 ? 'Cancel visit' : 'Cancel' ?></button>
                                         </form>
                                     <?php endif ?>
                                 <?php else: ?>
@@ -198,6 +199,27 @@ $paymentLabel = [
                                     <?php elseif (($isStaff || $isStylist) && $appointment['status'] === 'in_progress' && $nowTs < $scheduledEnd): ?>
                                         <span class="cell-muted">Ends <?= esc(date('g:i A', $scheduledEnd)) ?></span>
                                     <?php endif ?>
+                                    <?php if ($isStaff && in_array($appointment['status'], ['pending_payment', 'confirmed'], true) && $scheduledStart > $nowTs): ?>
+                                        <a class="action-btn" href="<?= site_url('appointments/' . $appointment['id'] . '/reassign') ?>">Reassign</a>
+                                    <?php endif ?>
+                                    <?php if ($isStaff && $isTransactionAnchor && $payment === 'refund_pending'): ?>
+                                        <form class="action-form" method="post" action="<?= site_url('appointments/' . $appointment['id'] . '/refund') ?>" onsubmit="return confirm('Refund this deposit through PayMongo?')">
+                                            <?= csrf_field() ?>
+                                            <button class="action-btn cancel" type="submit">Refund deposit</button>
+                                        </form>
+                                    <?php endif ?>
+                                    <?php if ($isStaff && $isTransactionAnchor && $payment === 'deposit_paid' && (float) $appointment['remaining_balance'] > 0 && in_array($appointment['status'], ['in_progress', 'completed'], true)): ?>
+                                        <form class="action-form" method="post" action="<?= site_url('appointments/' . $appointment['id'] . '/balance') ?>">
+                                            <?= csrf_field() ?>
+                                            <select name="method" aria-label="Balance payment method" required>
+                                                <option value="cash">Cash</option>
+                                                <option value="card">Card</option>
+                                                <option value="gcash">GCash</option>
+                                                <option value="bank_transfer">Bank transfer</option>
+                                            </select>
+                                            <button class="action-btn complete" type="submit">Settle balance</button>
+                                        </form>
+                                    <?php endif ?>
                                     <?php if ($isStaff && in_array($appointment['status'], ['pending_payment', 'confirmed'], true)): ?>
                                         <form class="action-form" method="post" action="<?= site_url('appointments/' . $appointment['id'] . '/status') ?>">
                                             <?= csrf_field() ?>
@@ -216,5 +238,11 @@ $paymentLabel = [
             </tbody>
         </table>
     </div>
+
+    <?php if ($pager->getPageCount() > 1): ?>
+        <nav class="pager" aria-label="Appointment pages">
+            <?= $pager->links() ?>
+        </nav>
+    <?php endif ?>
 </section>
 <?= $this->endSection() ?>

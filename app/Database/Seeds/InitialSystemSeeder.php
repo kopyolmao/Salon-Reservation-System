@@ -36,11 +36,19 @@ class InitialSystemSeeder extends Seeder
         }
 
         $services = [
-            ['name' => 'Haircut', 'slug' => 'haircut', 'description' => 'Cut and finish.', 'duration_minutes' => 30, 'price' => 500.00],
-            ['name' => 'Hair Color', 'slug' => 'hair-color', 'description' => 'Full color treatment.', 'duration_minutes' => 120, 'price' => 2500.00],
-            ['name' => 'Manicure', 'slug' => 'manicure', 'description' => 'Nail shaping and polish.', 'duration_minutes' => 45, 'price' => 400.00],
-            ['name' => 'Pedicure', 'slug' => 'pedicure', 'description' => 'Foot care and polish.', 'duration_minutes' => 45, 'price' => 450.00],
-            ['name' => 'Facial', 'slug' => 'facial', 'description' => 'Cleanse and refresh.', 'duration_minutes' => 60, 'price' => 900.00],
+            ['name' => 'Rebond with Color', 'slug' => 'menu-rebond-color', 'description' => 'Rebond treatment with color.', 'duration_minutes' => 240, 'price' => 1999.00],
+            ['name' => 'Rebond with Treatment', 'slug' => 'menu-rebond-treatment', 'description' => 'Rebond treatment with hair treatment.', 'duration_minutes' => 210, 'price' => 1500.00],
+            ['name' => 'Rebond with Cellophane', 'slug' => 'menu-rebond-cellophane', 'description' => 'Rebond treatment with cellophane.', 'duration_minutes' => 210, 'price' => 1800.00],
+            ['name' => 'Brazilian Blow Out', 'slug' => 'menu-brazilian-blow-out', 'description' => 'Brazilian blow out hair treatment.', 'duration_minutes' => 120, 'price' => 999.00],
+            ['name' => 'Brazilian Botox', 'slug' => 'menu-brazilian-botox', 'description' => 'Brazilian botox hair treatment.', 'duration_minutes' => 120, 'price' => 999.00],
+            ['name' => 'Scalp Treatment', 'slug' => 'menu-scalp-treatment', 'description' => 'A restorative scalp treatment.', 'duration_minutes' => 60, 'price' => 499.00],
+            ['name' => 'Manicure', 'slug' => 'menu-manicure', 'description' => 'Manicure service.', 'duration_minutes' => 30, 'price' => 150.00],
+            ['name' => 'Pedicure', 'slug' => 'menu-pedicure', 'description' => 'Pedicure service.', 'duration_minutes' => 30, 'price' => 180.00],
+            ['name' => 'Foot Spa with Pedicure', 'slug' => 'menu-foot-spa-pedicure', 'description' => 'Foot spa with pedicure.', 'duration_minutes' => 60, 'price' => 499.00],
+            ['name' => 'Nail Gel', 'slug' => 'menu-nail-gel', 'description' => 'Nail gel service.', 'duration_minutes' => 60, 'price' => 499.00],
+            ['name' => 'Nail Extension', 'slug' => 'menu-nail-extension', 'description' => 'Nail extension service.', 'duration_minutes' => 120, 'price' => 999.00],
+            ['name' => 'Haircut - Men', 'slug' => 'menu-haircut-men', 'description' => 'Men’s haircut.', 'duration_minutes' => 30, 'price' => 150.00],
+            ['name' => 'Haircut - Women', 'slug' => 'menu-haircut-women', 'description' => 'Women’s haircut.', 'duration_minutes' => 45, 'price' => 200.00],
         ];
 
         foreach ($services as $service) {
@@ -65,12 +73,13 @@ class InitialSystemSeeder extends Seeder
             'email'
         );
 
+        $menuSlugs = array_column($services, 'slug');
         $skills = [
-            'jacob@salon.test' => ['haircut', 'hair-color', 'manicure', 'pedicure', 'facial'],
-            'james@salon.test' => ['haircut', 'hair-color', 'manicure', 'pedicure', 'facial'],
-            'keziah@salon.test' => ['haircut', 'hair-color', 'manicure', 'pedicure', 'facial'],
-            'martin@salon.test' => ['haircut', 'hair-color', 'manicure', 'pedicure', 'facial'],
-            'aman@salon.test' => ['haircut', 'hair-color', 'manicure', 'pedicure', 'facial'],
+            'jacob@salon.test' => $menuSlugs,
+            'james@salon.test' => $menuSlugs,
+            'keziah@salon.test' => $menuSlugs,
+            'martin@salon.test' => $menuSlugs,
+            'aman@salon.test' => $menuSlugs,
         ];
 
         foreach ($skills as $email => $slugs) {

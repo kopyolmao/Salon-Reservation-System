@@ -5,6 +5,7 @@
 $status = $appointment['status'];
 $payment = $appointment['payment_status'] ?? 'unpaid';
 $paid = in_array($payment, ['deposit_paid', 'fully_paid'], true);
+$fullyPaid = $payment === 'fully_paid';
 $refundPending = $payment === 'refund_pending';
 $statusLabels = [
     'pending_payment' => 'Awaiting deposit',
@@ -64,8 +65,8 @@ usort($events, static fn (array $a, array $b): int => strtotime($a['at']) <=> st
 <div class="page-heading">
     <div>
         <span class="eyebrow">BOOKING · <?= esc($appointment['reference_number']) ?></span>
-        <h1><?= esc($appointment['service_name']) ?></h1>
-        <p><?= esc($startLabel) ?> · <?= esc($timeLabel) ?> · with <?= esc($appointment['stylist_first'] . ' ' . $appointment['stylist_last']) ?></p>
+        <h1><?= count($appointment['visit_sessions']) > 1 ? 'Visit ' . esc($appointment['visit_reference']) : esc($appointment['service_name']) ?></h1>
+        <p><?= count($appointment['visit_sessions']) > 1 ? count($appointment['visit_sessions']) . ' service sessions' : esc($startLabel . ' · ' . $timeLabel . ' · with ' . $appointment['stylist_first'] . ' ' . $appointment['stylist_last']) ?></p>
     </div>
     <a class="secondary-btn" href="<?= site_url('appointments') ?>"><?= icon('arrow-left') ?> My bookings</a>
 </div>
@@ -100,6 +101,12 @@ usort($events, static fn (array $a, array $b): int => strtotime($a['at']) <=> st
         <div>
             <strong>This payment needs review.</strong>
             <p>It arrived after the reservation changed. The salon will contact you about a refund or a new time.</p>
+            <?php if (in_array(session('role'), ['superadmin', 'manager', 'receptionist'], true)): ?>
+                <form class="action-form" method="post" action="<?= site_url('appointments/' . $appointment['id'] . '/refund') ?>" onsubmit="return confirm('Refund this deposit through PayMongo?')">
+                    <?= csrf_field() ?>
+                    <button class="action-btn cancel" type="submit">Refund deposit</button>
+                </form>
+            <?php endif ?>
         </div>
     </div>
 <?php elseif ($status === 'pending_payment'): ?>
@@ -131,17 +138,26 @@ usort($events, static fn (array $a, array $b): int => strtotime($a['at']) <=> st
             </header>
 
             <div class="ticket-card-body">
-                <div class="receipt-row"><span>Service</span><strong><?= esc($appointment['service_name']) ?></strong></div>
-                <div class="receipt-row"><span>Stylist</span><strong><?= esc($appointment['stylist_first'] . ' ' . $appointment['stylist_last']) ?></strong></div>
-                <div class="receipt-row"><span>Date</span><strong><?= esc($startLabel) ?></strong></div>
-                <div class="receipt-row"><span>Time</span><strong><?= esc($timeLabel) ?></strong></div>
-                <div class="receipt-row"><span>Duration</span><strong><?= esc($appointment['duration_minutes']) ?> minutes</strong></div>
+                <?php if ($appointment['visit_sessions'] !== []): ?>
+                    <?php foreach ($appointment['visit_sessions'] as $session): ?>
+                        <div class="receipt-row">
+                            <span><?= esc($session['service_name']) ?> · <?= esc(date('M j, Y', strtotime($session['appointment_date']))) ?></span>
+                            <strong><?= esc(substr($session['start_time'], 0, 5)) ?>–<?= esc(substr($session['end_time'], 0, 5)) ?> · <?= esc(trim($session['stylist_first'] . ' ' . $session['stylist_last'])) ?></strong>
+                        </div>
+                    <?php endforeach ?>
+                <?php else: ?>
+                    <div class="receipt-row"><span>Service</span><strong><?= esc($appointment['service_name']) ?></strong></div>
+                    <div class="receipt-row"><span>Stylist</span><strong><?= esc($appointment['stylist_first'] . ' ' . $appointment['stylist_last']) ?></strong></div>
+                    <div class="receipt-row"><span>Date</span><strong><?= esc($startLabel) ?></strong></div>
+                    <div class="receipt-row"><span>Time</span><strong><?= esc($timeLabel) ?></strong></div>
+                    <div class="receipt-row"><span>Duration</span><strong><?= esc($appointment['duration_minutes']) ?> minutes</strong></div>
+                <?php endif ?>
                 <div class="receipt-row"><span>Payment</span><strong><?= esc($paymentLabels[$payment] ?? $payment) ?></strong></div>
 
                 <div class="ticket-divider" aria-hidden="true"></div>
                 <div class="receipt-row"><span>Service total</span><strong>₱<?= esc(number_format((float) $appointment['total_amount'], 2)) ?></strong></div>
                 <div class="receipt-row"><span>Deposit (<?= esc((float) $appointment['deposit_percentage']) ?>%)</span><strong>₱<?= esc(number_format((float) $appointment['deposit_amount'], 2)) ?></strong></div>
-                <div class="receipt-row total"><span>Balance at the studio</span><strong>₱<?= esc(number_format((float) $appointment['remaining_balance'], 2)) ?></strong></div>
+                <div class="receipt-row total"><span><?= $fullyPaid ? 'Balance paid in studio' : 'Balance at the studio' ?></span><strong>₱<?= esc(number_format($fullyPaid ? max(0.0, (float) $appointment['total_amount'] - (float) $appointment['deposit_amount']) : (float) $appointment['remaining_balance'], 2)) ?></strong></div>
             </div>
 
             <footer class="ticket-card-foot">
@@ -207,10 +223,10 @@ usort($events, static fn (array $a, array $b): int => strtotime($a['at']) <=> st
 
     <aside class="stack">
         <section class="summary-card">
-            <span class="eyebrow"><?= $paid ? 'DEPOSIT RECEIVED' : 'AMOUNT DUE' ?></span>
+            <span class="eyebrow"><?= $fullyPaid ? 'PAID IN FULL' : ($paid ? 'DEPOSIT RECEIVED' : 'AMOUNT DUE') ?></span>
             <div class="summary-total">
-                <span><?= $paid ? 'Paid to date' : (($status === 'cancelled' || $status === 'expired') ? 'No payment due' : 'Deposit due now') ?></span>
-                <strong>₱<?= esc(number_format((float) $appointment['deposit_amount'], 2)) ?></strong>
+                <span><?= $fullyPaid ? 'Total paid' : ($paid ? 'Paid to date' : (($status === 'cancelled' || $status === 'expired') ? 'No payment due' : 'Deposit due now')) ?></span>
+                <strong>₱<?= esc(number_format($fullyPaid ? (float) $appointment['total_amount'] : (float) $appointment['deposit_amount'], 2)) ?></strong>
             </div>
 
             <?php if ($paid && $appointment['paid_at']): ?>
@@ -241,9 +257,9 @@ usort($events, static fn (array $a, array $b): int => strtotime($a['at']) <=> st
                 </a>
 
                 <?php if ($canCancel): ?>
-                    <form class="action-form" method="post" action="<?= site_url('appointments/' . $appointment['id'] . '/cancel') ?>" onsubmit="return confirm('Cancel this reservation?<?= $paid ? ' Your deposit will be refunded.' : '' ?>')">
+                    <form class="action-form" method="post" action="<?= site_url('appointments/' . $appointment['id'] . '/cancel') ?>" onsubmit="return confirm('<?= count($appointment['visit_sessions']) > 1 ? 'Cancel every service in this visit?' : 'Cancel this reservation?' ?><?= $paid ? ' Your deposit will be reviewed for refund.' : '' ?>')">
                         <?= csrf_field() ?>
-                        <button class="action-btn cancel" type="submit">Cancel reservation</button>
+                        <button class="action-btn cancel" type="submit"><?= count($appointment['visit_sessions']) > 1 ? 'Cancel entire visit' : 'Cancel reservation' ?></button>
                     </form>
                 <?php endif ?>
 
@@ -261,7 +277,7 @@ usort($events, static fn (array $a, array $b): int => strtotime($a['at']) <=> st
             <ul class="note-list">
                 <li><?= icon('clock') ?><span>Arrive a few minutes early. The balance is settled in studio.</span></li>
                 <li><?= icon('calendar') ?><span>You can reschedule any confirmed visit until its start time.</span></li>
-                <li><?= icon('wallet') ?><span>Cancelled deposits are returned to the original payment method.</span></li>
+                <li><?= icon('wallet') ?><span>Cancelled deposits are reviewed and refunded to the original payment method.</span></li>
             </ul>
         </section>
     </aside>

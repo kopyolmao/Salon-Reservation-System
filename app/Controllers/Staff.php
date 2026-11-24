@@ -515,6 +515,103 @@ class Staff extends BaseController
         );
     }
 
+    public function unavailability(): string
+    {
+        $db = db_connect();
+
+        $stylists = $db->table('users')
+            ->select('id, first_name, last_name, is_active')
+            ->where('role', 'stylist')
+            ->orderBy('is_active', 'DESC')
+            ->orderBy('first_name', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        $blocks = $db->table('stylist_blocks sb')
+            ->select('sb.*, u.first_name, u.last_name')
+            ->join('users u', 'u.id = sb.stylist_id')
+            ->where('sb.block_date >=', date('Y-m-d'))
+            ->orderBy('sb.block_date', 'ASC')
+            ->orderBy('sb.start_time', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        return view('staff/unavailability', [
+            'title' => 'Stylist unavailability',
+            'stylists' => $stylists,
+            'blocks' => $blocks,
+            'canManage' => $this->canManage(),
+        ]);
+    }
+
+    public function saveUnavailability()
+    {
+        if (! $this->canManage()) {
+            return redirect()->to('/staff/unavailability')->with('error', 'You cannot change staff availability.');
+        }
+
+        $stylistId = (int) $this->request->getPost('stylist_id');
+        $date = (string) $this->request->getPost('block_date');
+        $start = $this->normalizeTime((string) $this->request->getPost('start_time'));
+        $end = $this->normalizeTime((string) $this->request->getPost('end_time'));
+
+        if (! $this->isValidDate($date) || $date < date('Y-m-d')) {
+            return redirect()->back()->withInput()->with('error', 'Choose today or a future date.');
+        }
+
+        if ($start === null || $end === null || $start >= $end) {
+            return redirect()->back()->withInput()->with('error', 'Choose a valid time range.');
+        }
+
+        $db = db_connect();
+        $stylist = $db->table('users')->where('id', $stylistId)->where('role', 'stylist')->get()->getRowArray();
+
+        if (! $stylist) {
+            return redirect()->back()->withInput()->with('error', 'Choose a stylist.');
+        }
+
+        $db->table('stylist_blocks')->insert([
+            'stylist_id' => $stylistId,
+            'block_date' => $date,
+            'start_time' => $start,
+            'end_time' => $end,
+            'reason' => mb_substr(trim((string) $this->request->getPost('reason')), 0, 255) ?: null,
+            'created_by' => (int) session('user_id'),
+            'created_at' => date('Y-m-d H:i:s'),
+            'updated_at' => date('Y-m-d H:i:s'),
+        ]);
+
+        $id = (int) $db->insertID();
+
+        (new AuditService())->record('stylist.unavailable', (int) session('user_id'), 'stylist_block', $id, [
+            'stylist_id' => $stylistId,
+            'date' => $date,
+            'start' => $start,
+            'end' => $end,
+        ]);
+
+        return redirect()->to('/staff/unavailability')->with('success', 'Unavailability saved.');
+    }
+
+    public function deleteUnavailability($id = null)
+    {
+        if (! $this->canManage()) {
+            return redirect()->to('/staff/unavailability')->with('error', 'You cannot change staff availability.');
+        }
+
+        $block = db_connect()->table('stylist_blocks')->where('id', (int) $id)->get()->getRowArray();
+
+        if ($block) {
+            db_connect()->table('stylist_blocks')->where('id', (int) $id)->delete();
+            (new AuditService())->record('stylist.available', (int) session('user_id'), 'stylist_block', (int) $id, [
+                'stylist_id' => (int) $block['stylist_id'],
+                'date' => $block['block_date'],
+            ]);
+        }
+
+        return redirect()->to('/staff/unavailability')->with('success', 'Unavailability removed.');
+    }
+
     private function canManage(): bool
     {
         return in_array(session('role'), ['superadmin', 'manager'], true);

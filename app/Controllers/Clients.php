@@ -7,17 +7,25 @@ class Clients extends BaseController
     public function index(): string
     {
         $db = db_connect();
-        $customers = $db->table('users')
+        $builder = $db->table('users')
             ->where('role', 'customer')
             ->orderBy('first_name', 'ASC')
-            ->orderBy('last_name', 'ASC')
-            ->get()
-            ->getResultArray();
+            ->orderBy('last_name', 'ASC');
+        $perPage = 24;
+        $total = $builder->countAllResults(false);
+        $pageCount = max(1, (int) ceil($total / $perPage));
+        $page = min(max(1, (int) ($this->request->getGet('page') ?? 1)), $pageCount);
+        $customers = $builder->get($perPage, ($page - 1) * $perPage)->getResultArray();
+        $pager = service('pager');
+        $pager->makeLinks($page, $perPage, $total);
 
-        $appointments = $db->table('appointments')
+        $customerIds = array_map(static fn (array $customer): int => (int) $customer['id'], $customers);
+
+        $appointments = $customerIds === [] ? [] : $db->table('appointments')
             ->select('appointments.id, appointments.customer_id, appointments.appointment_date, appointments.start_time, appointments.status, s.name AS service_name, st.first_name AS stylist_first, st.last_name AS stylist_last')
             ->join('services s', 's.id = appointments.service_id', 'left')
             ->join('users st', 'st.id = appointments.stylist_id', 'left')
+            ->whereIn('appointments.customer_id', $customerIds)
             ->orderBy('appointments.appointment_date', 'ASC')
             ->orderBy('appointments.start_time', 'ASC')
             ->get()
@@ -59,6 +67,7 @@ class Clients extends BaseController
             'customers' => $customers,
             'bookings' => $bookings,
             'summaries' => $summaries,
+            'pager' => $pager,
         ]);
     }
 }

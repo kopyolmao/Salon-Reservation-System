@@ -34,7 +34,11 @@ $paymentLabel = [
     'refunded' => 'Refunded',
 ];
 $paymentDue = $upcoming && in_array($upcoming['payment_status'], ['unpaid', 'checkout_pending', 'payment_failed'], true);
-$otherDue = array_values(array_filter($due, static fn (array $row): bool => ! $upcoming || (int) $row['id'] !== (int) $upcoming['id']));
+$otherDue = array_values(array_filter(
+    $due,
+    static fn (array $row): bool => (int) $row['id'] === (int) ($row['transaction_appointment_id'] ?? 0)
+        && (! $upcoming || (int) $row['transaction_appointment_id'] !== (int) ($upcoming['transaction_appointment_id'] ?? 0))
+));
 $isToday = $upcoming && $upcoming['appointment_date'] === date('Y-m-d');
 $canChangeUpcoming = $upcoming
     && in_array($upcoming['status'], ['pending_payment', 'confirmed'], true)
@@ -43,14 +47,9 @@ $canChangeUpcoming = $upcoming
 <div class="dash">
     <div class="page-heading dash-heading">
         <div>
-            <span class="eyebrow">MY ACCOUNT · <?= esc(date('l, F j')) ?></span>
             <h1><?= esc($greeting) ?>, <?= esc($firstName) ?>.</h1>
             <p>Your next visit, payments and recent bookings.</p>
         </div>
-        <a class="primary-btn" href="<?= site_url('book') ?>">
-            <?= icon('plus') ?>
-            Book appointment
-        </a>
     </div>
 
     <?php if ($upcoming): ?>
@@ -103,11 +102,16 @@ $canChangeUpcoming = $upcoming
     <?php else: ?>
         <section class="dash-feature dash-feature-empty" aria-labelledby="studio-statement">
             <div class="dash-feature-copy">
-                <span class="eyebrow">YOUR NEXT VISIT</span>
-                <h2 id="studio-statement">Beauty, <em>considered.</em></h2>
-                <p>No upcoming appointments. Choose a service and a time that suits you at the studio.</p>
-                <p class="dash-feature-meta">A quiet space for hair, skin, and nails.</p>
+                <span class="eyebrow">YOUR NEXT VISIT STARTS HERE</span>
+                <h2 id="studio-statement">Make a little time <em>for you.</em></h2>
+                <p>Browse our services, choose a time that works for you, and we’ll take care of the rest.</p>
+                <div class="dash-feature-actions">
+                    <a class="primary-btn" href="<?= site_url('book') ?>">Browse services &amp; book</a>
+                </div>
             </div>
+            <figure class="dash-feature-visual">
+                <img src="<?= base_url('assets/img/lume-still-life.jpg') ?>" alt="" width="1400" height="2100" decoding="async">
+            </figure>
         </section>
     <?php endif ?>
 
@@ -169,7 +173,14 @@ $canChangeUpcoming = $upcoming
                             <li class="due-row">
                                 <span class="due-info">
                                     <strong><?= esc($item['service_name']) ?></strong>
-                                    <span><?= esc(date('M j, Y', strtotime($item['appointment_date']))) ?> · ₱<?= esc(number_format((float) $item['deposit_amount'], 2)) ?></span>
+                                    <span>
+                                        <?= esc(date('M j, Y', strtotime($item['appointment_date']))) ?>
+                                        <?php if ((int) $item['id'] === (int) ($item['transaction_appointment_id'] ?? 0)): ?>
+                                            · ₱<?= esc(number_format((float) $item['deposit_amount'], 2)) ?>
+                                        <?php else: ?>
+                                            · Part of visit
+                                        <?php endif ?>
+                                    </span>
                                 </span>
                                 <a class="action-btn check" href="<?= site_url('payments/' . $item['id']) ?>">Pay</a>
                             </li>

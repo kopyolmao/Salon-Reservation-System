@@ -8,7 +8,7 @@
         <p>The salon's active service catalog, with the 20% deposit shown for each treatment.</p>
     </div>
     <span class="heading-actions">
-        <span class="heading-count"><?= esc(count($services)) ?> service<?= count($services) === 1 ? '' : 's' ?></span>
+        <span class="heading-count"><?= esc($pager->getTotal()) ?> service<?= $pager->getTotal() === 1 ? '' : 's' ?></span>
         <?php if ($canManage): ?>
             <a class="primary-btn" href="<?= site_url('services/new') ?>"><?= icon('plus') ?> Add service</a>
         <?php endif ?>
@@ -56,5 +56,11 @@
             </article>
         <?php endforeach ?>
     </div>
+
+    <?php if ($pager->getPageCount() > 1): ?>
+        <nav class="pager" aria-label="Service pages">
+            <?= $pager->links() ?>
+        </nav>
+    <?php endif ?>
 <?php endif ?>
 <?= $this->endSection() ?>

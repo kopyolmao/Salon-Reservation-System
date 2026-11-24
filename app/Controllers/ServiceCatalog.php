@@ -15,9 +15,12 @@ class ServiceCatalog extends BaseController
             $model->where('is_active', 1);
         }
 
+        $services = $model->orderBy('is_active', 'DESC')->orderBy('name', 'ASC')->paginate(24);
+
         return view('services/index', [
             'title' => 'Services',
-            'services' => $model->orderBy('is_active', 'DESC')->orderBy('name', 'ASC')->findAll(),
+            'services' => $services,
+            'pager' => service('pager'),
             'canManage' => $this->canManage(),
         ]);
     }

@@ -5,7 +5,6 @@ namespace App\Controllers\Customer;
 use App\Controllers\BaseController;
 use App\Models\AppointmentModel;
 use App\Models\ServiceModel;
-use App\Models\TransactionModel;
 use App\Models\UserModel;
 use App\Services\BookingService;
 use App\Services\ReservationService;
@@ -19,11 +18,207 @@ class BookingController extends BaseController
             ->where('is_active', 1)
             ->orderBy('name', 'ASC')
             ->findAll();
+        $cartIds = array_values(array_unique(array_filter(
+            array_map('intval', (array) session('booking_cart_service_ids')),
+            static fn (int $id): bool => $id > 0
+        )));
 
         return view('booking/index', [
             'title' => 'Book an appointment',
             'services' => $services,
+            'cartServices' => array_values(array_filter(
+                $services,
+                static fn (array $service): bool => in_array((int) $service['id'], $cartIds, true)
+            )),
         ]);
+    }
+
+    public function addToCart()
+    {
+        $serviceId = filter_var($this->request->getPost('service_id'), FILTER_VALIDATE_INT, [
+            'options' => ['min_range' => 1],
+        ]);
+        $service = $serviceId === false
+            ? null
+            : (new ServiceModel())->where('is_active', 1)->find((int) $serviceId);
+
+        if (! $service) {
+            if ($this->request->isAJAX()) {
+                return $this->cartAjaxResponse('That service is no longer available.', 422);
+            }
+
+            return redirect()->to(session('user_id') ? '/book' : '/login#service-menu')
+                ->with('error', 'That service is no longer available.');
+        }
+
+        $cartIds = array_values(array_unique(array_filter(
+            array_map('intval', (array) session('booking_cart_service_ids')),
+            static fn (int $id): bool => $id > 0
+        )));
+
+        if (! in_array((int) $service['id'], $cartIds, true)) {
+            $cartIds[] = (int) $service['id'];
+            session()->set('booking_cart_service_ids', $cartIds);
+        }
+
+        if ($this->request->isAJAX()) {
+            return $this->cartAjaxResponse($service['name'] . ' added to your visit.');
+        }
+
+        return redirect()->to(session('user_id') ? '/book' : '/login#service-menu')
+            ->with('success', $service['name'] . ' added to your visit.');
+    }
+
+    public function removeFromCart()
+    {
+        $serviceId = (int) $this->request->getPost('service_id');
+        $cartIds = array_values(array_filter(
+            array_map('intval', (array) session('booking_cart_service_ids')),
+            static fn (int $id): bool => $id > 0 && $id !== $serviceId
+        ));
+        session()->set('booking_cart_service_ids', $cartIds);
+
+        if ($this->request->isAJAX()) {
+            return $this->cartAjaxResponse('Service removed from your visit.');
+        }
+
+        return redirect()->to(session('user_id') ? '/book' : '/login#service-menu')
+            ->with('success', 'Service removed from your visit.');
+    }
+
+    private function cartAjaxResponse(string $message, int $status = 200)
+    {
+        $context = (string) $this->request->getPost('cart_context');
+
+        if (! in_array($context, ['login', 'landing', 'booking'], true)) {
+            return $this->response->setStatusCode(400)->setJSON([
+                'message' => 'The service menu could not be updated. Please reload and try again.',
+            ]);
+        }
+
+        $services = (new ServiceModel())
+            ->where('is_active', 1)
+            ->orderBy('name', 'ASC')
+            ->findAll();
+        $activeIds = array_map('intval', array_column($services, 'id'));
+        $cartIds = array_values(array_intersect(
+            array_values(array_unique(array_filter(
+                array_map('intval', (array) session('booking_cart_service_ids')),
+                static fn (int $id): bool => $id > 0
+            ))),
+            $activeIds
+        ));
+        session()->set('booking_cart_service_ids', $cartIds);
+        $cartServices = array_values(array_filter(
+            $services,
+            static fn (array $service): bool => in_array((int) $service['id'], $cartIds, true)
+        ));
+
+        $summaryView = match ($context) {
+            'login' => 'auth/_cart_summary',
+            'booking' => 'booking/_cart_summary',
+            default => 'public/_cart_summary',
+        };
+        $summaryData = ['cartServices' => $cartServices];
+
+        if ($context === 'landing' || $context === 'booking') {
+            $summaryData['signedIn'] = (bool) session('user_id');
+        }
+
+        return $this->response->setStatusCode($status)->setJSON([
+            'message' => $message,
+            'cartIds' => $cartIds,
+            'summaryHtml' => view($summaryView, $summaryData),
+            'csrfName' => csrf_token(),
+            'csrfHash' => csrf_hash(),
+        ]);
+    }
+
+    public function visit()
+    {
+        $cartIds = array_values(array_unique(array_filter(
+            array_map('intval', (array) session('booking_cart_service_ids')),
+            static fn (int $id): bool => $id > 0
+        )));
+
+        if ($cartIds === []) {
+            return redirect()->to('/book')->with('error', 'Add a service before planning your visit.');
+        }
+
+        $services = (new ServiceModel())
+            ->where('is_active', 1)
+            ->whereIn('id', $cartIds)
+            ->orderBy('name', 'ASC')
+            ->findAll();
+        $activeIds = array_map('intval', array_column($services, 'id'));
+        $unavailableIds = array_values(array_diff($cartIds, $activeIds));
+
+        if ($unavailableIds !== []) {
+            session()->set('booking_cart_service_ids', $activeIds);
+
+            if ($services === []) {
+                return redirect()->to('/book')->with('error', 'The selected services are no longer available. Please choose from the current menu.');
+            }
+
+            session()->setFlashdata('error', 'One or more selected services are no longer available and were removed from your visit.');
+        }
+
+        return view('booking/visit', [
+            'title' => 'Plan your visit',
+            'services' => $services,
+            'total' => array_sum(array_map(static fn (array $service): float => (float) $service['price'], $services)),
+            'today' => date('Y-m-d'),
+            'lastDate' => date('Y-m-d', strtotime('+' . BookingService::DATE_WINDOW_DAYS . ' days')),
+        ]);
+    }
+
+    public function createVisit()
+    {
+        $cartIds = array_values(array_unique(array_filter(
+            array_map('intval', (array) session('booking_cart_service_ids')),
+            static fn (int $id): bool => $id > 0
+        )));
+        $submitted = $this->request->getPost('sessions');
+
+        if ($cartIds === [] || ! is_array($submitted) || count($submitted) !== count($cartIds)) {
+            return redirect()->to('/book/visit')->with('error', 'Review every service in your visit before reserving.');
+        }
+
+        $sessions = [];
+
+        foreach (array_values($submitted) as $session) {
+            if (! is_array($session)) {
+                return redirect()->to('/book/visit')->with('error', 'The visit details are invalid.');
+            }
+
+            $serviceId = filter_var($session['service_id'] ?? null, FILTER_VALIDATE_INT, [
+                'options' => ['min_range' => 1],
+            ]);
+
+            if ($serviceId === false || ! in_array((int) $serviceId, $cartIds, true)) {
+                return redirect()->to('/book/visit')->with('error', 'The selected services changed. Please review your visit again.');
+            }
+
+            $sessions[] = [
+                'service_id' => (int) $serviceId,
+                'appointment_date' => trim((string) ($session['appointment_date'] ?? '')),
+                'time' => trim((string) ($session['time'] ?? '')),
+            ];
+        }
+
+        if (count(array_unique(array_column($sessions, 'service_id'))) !== count($cartIds)) {
+            return redirect()->to('/book/visit')->with('error', 'Each selected service needs its own appointment time.');
+        }
+
+        try {
+            $visit = (new BookingService())->bookVisit((int) session('user_id'), $sessions);
+        } catch (RuntimeException $e) {
+            return redirect()->to('/book/visit')->withInput()->with('error', $e->getMessage());
+        }
+
+        session()->remove('booking_cart_service_ids');
+
+        return redirect()->to('/book/confirmation/' . $visit['appointments'][0]['id']);
     }
 
     public function show($serviceId = null)
@@ -173,11 +368,21 @@ class BookingController extends BaseController
         }
 
         return view('booking/confirmation', [
-            'title' => 'Booking ' . $appointment['reference_number'],
+            'title' => 'Visit ' . ($appointment['visit_reference'] ?? $appointment['reference_number']),
             'appointment' => $appointment,
             'service' => (new ServiceModel())->find($appointment['service_id']),
             'stylist' => (new UserModel())->find($appointment['stylist_id']),
-            'transaction' => (new TransactionModel())->where('appointment_id', $appointment['id'])->first(),
+            'transaction' => db_connect()->table('transactions')
+                ->groupStart()
+                ->where('visit_id', $appointment['visit_id'] ?? 0)
+                ->orWhere('appointment_id', $appointment['id'])
+                ->groupEnd()
+                ->orderBy('id', 'DESC')
+                ->get()
+                ->getRowArray(),
+            'visitSessions' => ! empty($appointment['visit_id'])
+                ? (new BookingService())->visitSessions((int) $appointment['visit_id'], (int) session('user_id'))
+                : [],
         ]);
     }
 

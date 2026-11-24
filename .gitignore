@@ -30,3 +30,8 @@
 #-------------------------
 .DS_Store
 Thumbs.db
+
+# Local secrets and archives
+openrouter.txt
+*.zip
+~$*

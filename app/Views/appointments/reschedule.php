@@ -16,7 +16,7 @@ foreach ($times as $option) {
     <div>
         <span class="eyebrow">RESCHEDULE · <?= esc($appointment['reference_number']) ?></span>
         <h1>Move your appointment</h1>
-        <p>Currently <?= esc(date('l, M j', strtotime($appointment['appointment_date']))) ?> at <?= esc($currentStart) ?>. Your stylist, <?= esc($appointment['stylist_first'] . ' ' . $appointment['stylist_last']) ?>, stays the same.</p>
+        <p>Currently <?= esc(date('l, M j', strtotime($appointment['appointment_date']))) ?> at <?= esc($currentStart) ?>. Keep <?= esc($appointment['stylist_first'] . ' ' . $appointment['stylist_last']) ?> or choose another free stylist.</p>
     </div>
     <a class="secondary-btn" href="<?= site_url('appointments/' . $appointment['id']) ?>"><?= icon('arrow-left') ?> Back to booking</a>
 </div>
@@ -62,7 +62,7 @@ foreach ($times as $option) {
             </div>
 
             <?php if ($times === []): ?>
-                <p class="muted-note">Your stylist is not rostered for this service on this date. Choose another day.</p>
+                <p class="muted-note">No stylist is rostered for this service on this date. Choose another day.</p>
             <?php elseif (! $hasOpenTimes): ?>
                 <p class="muted-note">No open times left on this date. Choose another day.</p>
             <?php else: ?>
@@ -80,13 +80,21 @@ foreach ($times as $option) {
                                 <div class="time-grid">
                                     <?php foreach ($groupTimes as $option): ?>
                                         <label class="time-chip<?= $option['available'] ? '' : ' is-disabled' ?>">
-                                            <input type="radio" name="time" value="<?= esc($option['time'], 'attr') ?>"<?= $option['available'] ? ' required' : ' disabled' ?><?= $option['time'] === $time ? ' checked' : '' ?>>
+                                            <input type="radio" name="time" value="<?= esc($option['time'], 'attr') ?>" data-stylists="<?= esc(json_encode($option['stylists']), 'attr') ?>"<?= $option['available'] ? ' required' : ' disabled' ?><?= $option['time'] === $time ? ' checked' : '' ?>>
                                             <span><?= esc($option['label']) ?></span>
                                         </label>
                                     <?php endforeach ?>
                                 </div>
                             </fieldset>
                         <?php endforeach ?>
+                    </div>
+
+                    <div class="form-group" id="stylistPicker" <?= $time === '' ? 'hidden' : '' ?>>
+                        <label for="rescheduleStylist">Stylist</label>
+                        <select id="rescheduleStylist" name="stylist_id" data-current="<?= (int) $appointment['stylist_id'] ?>">
+                            <option value="<?= (int) $appointment['stylist_id'] ?>"><?= esc($appointment['stylist_first'] . ' ' . $appointment['stylist_last']) ?> (current stylist)</option>
+                        </select>
+                        <p class="form-note">Only stylists free for the whole appointment at the selected time are listed.</p>
                     </div>
 
                     <p class="muted-note">Greyed times are taken, past, or too short for the <?= esc($service['duration_minutes']) ?>-minute service. Times are studio time (Asia/Manila).</p>
@@ -116,4 +124,41 @@ foreach ($times as $option) {
         </section>
     </aside>
 </div>
+
+<script>
+(() => {
+    const picker = document.getElementById('stylistPicker');
+    const select = document.getElementById('rescheduleStylist');
+
+    if (!picker || !select) {
+        return;
+    }
+
+    const current = Number(select.dataset.current || 0);
+
+    const sync = () => {
+        const checked = document.querySelector('input[name="time"]:checked');
+
+        if (!checked) {
+            picker.hidden = true;
+            return;
+        }
+
+        const stylists = JSON.parse(checked.dataset.stylists || '[]')
+            .sort((a, b) => Number(b.stylist_id === current) - Number(a.stylist_id === current));
+
+        select.replaceChildren(...stylists.map((stylist) => {
+            const option = document.createElement('option');
+            option.value = stylist.stylist_id;
+            option.textContent = stylist.stylist_name + (Number(stylist.stylist_id) === current ? ' (current stylist)' : '');
+            return option;
+        }));
+
+        picker.hidden = stylists.length === 0;
+    };
+
+    document.querySelectorAll('input[name="time"]').forEach((radio) => radio.addEventListener('change', sync));
+    sync();
+})();
+</script>
 <?= $this->endSection() ?>

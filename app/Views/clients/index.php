@@ -27,7 +27,7 @@ $statusLabel = [
         <h1>Clients</h1>
         <p>Scan every registered client, then open a row for contact details and booking history.</p>
     </div>
-    <span class="heading-count"><?= esc(count($customers)) ?> client<?= count($customers) === 1 ? '' : 's' ?></span>
+    <span class="heading-count"><?= esc($pager->getTotal()) ?> client<?= $pager->getTotal() === 1 ? '' : 's' ?></span>
 </div>
 
 <?php if ($customers === []): ?>
@@ -122,5 +122,11 @@ $statusLabel = [
             </details>
         <?php endforeach ?>
     </div>
+
+    <?php if ($pager->getPageCount() > 1): ?>
+        <nav class="pager" aria-label="Client pages">
+            <?= $pager->links() ?>
+        </nav>
+    <?php endif ?>
 <?php endif ?>
 <?= $this->endSection() ?>

@@ -54,6 +54,18 @@ final class CustomerPortalTest extends CIUnitTestCase
         $this->withSession($this->sessionFor($other))->get('appointments/' . $appointmentId);
     }
 
+    public function testCustomerCanOpenPaginatedAppointmentsList(): void
+    {
+        [$customer, $stylist, $serviceId] = $this->bookingParties();
+        $this->insertAppointment($customer, $stylist, $serviceId);
+
+        $result = $this->withSession($this->sessionFor($customer))->get('appointments?page=1');
+
+        $result->assertOK();
+        $result->assertSee('My bookings');
+        $result->assertSee('Portal Service');
+    }
+
     public function testCustomerCanRescheduleToAFreeTime(): void
     {
         [$customer, $stylist, $serviceId] = $this->bookingParties();

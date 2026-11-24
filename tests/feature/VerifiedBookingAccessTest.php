@@ -3,6 +3,7 @@
 use CodeIgniter\Test\CIUnitTestCase;
 use CodeIgniter\Test\DatabaseTestTrait;
 use CodeIgniter\Test\FeatureTestTrait;
+use Config\Services;
 
 /**
  * @internal
@@ -14,6 +15,16 @@ final class VerifiedBookingAccessTest extends CIUnitTestCase
 
     protected $refresh = true;
     protected $namespace = 'App';
+
+    private const CSRF = 'cccccccccccccccccccccccccccccccc';
+
+    protected function tearDown(): void
+    {
+        service('superglobals')->unsetCookie('csrf_cookie_name');
+        Services::resetSingle('security');
+
+        parent::tearDown();
+    }
 
     public function testUnverifiedCustomerCannotOpenBooking(): void
     {
@@ -31,6 +42,142 @@ final class VerifiedBookingAccessTest extends CIUnitTestCase
         $result = $this->withSession($this->sessionFor($userId))->get('book');
 
         $result->assertStatus(200);
+    }
+
+    public function testGuestCanSelectAnActiveServiceFromLogin(): void
+    {
+        $serviceId = $this->insertService();
+
+        $result = $this->get('login?service_id=' . $serviceId);
+
+        $result->assertStatus(200);
+        $body = $result->response()->getBody();
+        $this->assertStringContainsString('Selected service', $body);
+        $this->assertStringContainsString('Fragment Test', $body);
+        $this->assertStringContainsString('register?service_id=' . $serviceId, $body);
+
+        $register = $this->get('register?service_id=' . $serviceId);
+        $this->assertStringContainsString('booking for Fragment Test after email verification', $register->response()->getBody());
+        $this->assertStringContainsString('login?service_id=' . $serviceId, $register->response()->getBody());
+    }
+
+    public function testGuestCanAddServiceWithoutReloadingTheLoginMenu(): void
+    {
+        $serviceId = $this->insertService();
+
+        service('superglobals')->setCookie('csrf_cookie_name', self::CSRF);
+        Services::resetSingle('security');
+
+        $result = $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])
+            ->post('book/cart/add', [
+                'csrf_test_name' => self::CSRF,
+                'service_id' => $serviceId,
+                'cart_context' => 'login',
+            ]);
+
+        $result->assertStatus(200);
+        $payload = json_decode($result->response()->getBody(), true);
+
+        $this->assertSame([$serviceId], $payload['cartIds']);
+        $this->assertStringContainsString('Fragment Test', $payload['summaryHtml']);
+        $this->assertSame('csrf_test_name', $payload['csrfName']);
+        $this->assertNotSame('', $payload['csrfHash']);
+    }
+
+    public function testGuestCanRemoveServiceWithoutReloadingTheLandingMenu(): void
+    {
+        $serviceId = $this->insertService();
+
+        service('superglobals')->setCookie('csrf_cookie_name', self::CSRF);
+        Services::resetSingle('security');
+
+        $result = $this->withSession(['booking_cart_service_ids' => [$serviceId]])
+            ->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])
+            ->post('book/cart/remove', [
+                'csrf_test_name' => self::CSRF,
+                'service_id' => $serviceId,
+                'cart_context' => 'landing',
+            ]);
+
+        $result->assertStatus(200);
+        $payload = json_decode($result->response()->getBody(), true);
+
+        $this->assertSame([], $payload['cartIds']);
+        $this->assertStringContainsString('Choose services', $payload['summaryHtml']);
+    }
+
+    public function testVerifiedCustomerCanAddAndRemoveServiceWithoutReloadingBookingMenu(): void
+    {
+        $serviceId = $this->insertService();
+        $userId = $this->insertUser(date('Y-m-d H:i:s'));
+
+        service('superglobals')->setCookie('csrf_cookie_name', self::CSRF);
+        Services::resetSingle('security');
+
+        $add = $this->withSession($this->sessionFor($userId))
+            ->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])
+            ->post('book/cart/add', [
+                'csrf_test_name' => self::CSRF,
+                'service_id' => $serviceId,
+                'cart_context' => 'booking',
+            ]);
+
+        $add->assertStatus(200);
+        $addPayload = json_decode($add->response()->getBody(), true);
+        $this->assertSame([$serviceId], $addPayload['cartIds']);
+        $this->assertStringContainsString('Fragment Test', $addPayload['summaryHtml']);
+        $this->assertStringContainsString('Choose dates &amp; times', $addPayload['summaryHtml']);
+
+        service('superglobals')->setCookie('csrf_cookie_name', $addPayload['csrfHash']);
+        Services::resetSingle('security');
+
+        $remove = $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])
+            ->post('book/cart/remove', [
+                'csrf_test_name' => $addPayload['csrfHash'],
+                'service_id' => $serviceId,
+                'cart_context' => 'booking',
+            ]);
+
+        $remove->assertStatus(200);
+        $removePayload = json_decode($remove->response()->getBody(), true);
+        $this->assertSame([], $removePayload['cartIds']);
+        $this->assertStringNotContainsString('Fragment Test', $removePayload['summaryHtml']);
+    }
+
+    public function testVerifiedLoginContinuesToSelectedService(): void
+    {
+        $serviceId = $this->insertService();
+        $userId = $this->insertUser(date('Y-m-d H:i:s'));
+        $email = $this->db->table('users')->where('id', $userId)->get()->getRowArray()['email'];
+
+        service('superglobals')->setCookie('csrf_cookie_name', self::CSRF);
+        Services::resetSingle('security');
+
+        $result = $this->post('login', [
+            'csrf_test_name' => self::CSRF,
+            'email' => $email,
+            'password' => 'secret',
+            'service_id' => $serviceId,
+        ]);
+
+        $result->assertRedirectTo('/book/visit');
+    }
+
+    public function testVerifiedLoginWithoutServiceSelectionSucceeds(): void
+    {
+        $userId = $this->insertUser(date('Y-m-d H:i:s'));
+        $email = $this->db->table('users')->where('id', $userId)->get()->getRowArray()['email'];
+
+        service('superglobals')->setCookie('csrf_cookie_name', self::CSRF);
+        Services::resetSingle('security');
+
+        $result = $this->post('login', [
+            'csrf_test_name' => self::CSRF,
+            'email' => $email,
+            'password' => 'secret',
+        ]);
+
+        $result->assertRedirectTo('/dashboard');
     }
 
     public function testUnverifiedCustomerCannotLoadTimesFragment(): void

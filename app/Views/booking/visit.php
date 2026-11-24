@@ -1,0 +1,102 @@
+<?= $this->extend('layouts/main') ?>
+
+<?= $this->section('content') ?>
+<?php
+$oldSessions = old('sessions') ?? [];
+$deposit = round((float) $total * 0.2, 2);
+$balance = round((float) $total - $deposit, 2);
+?>
+<div class="page-heading">
+    <div>
+        <span class="eyebrow">BOOKING · PLAN YOUR VISIT</span>
+        <h1>Schedule your services</h1>
+        <p>Choose a date and start time for each service. Your sessions may be on different days, but cannot overlap when scheduled together.</p>
+    </div>
+    <a class="secondary-btn" href="<?= site_url('book') ?>"><?= icon('arrow-left') ?> Edit services</a>
+</div>
+
+<ol class="flow-steps" aria-label="Booking progress">
+    <li class="flow-step is-complete"><span><?= icon('check') ?></span> Services</li>
+    <li class="flow-step is-active"><span>2</span> Date &amp; time</li>
+    <li class="flow-step"><span>3</span> Confirm</li>
+</ol>
+
+<form method="post" action="<?= site_url('book/visit') ?>">
+    <?= csrf_field() ?>
+
+    <div class="visit-planner">
+        <div class="visit-session-list">
+            <?php foreach ($services as $index => $service): ?>
+                <?php
+                $oldSession = $oldSessions[$index] ?? [];
+                $date = (string) ($oldSession['appointment_date'] ?? '');
+                $time = (string) ($oldSession['time'] ?? '');
+                ?>
+                <article class="panel visit-session-card">
+                    <div class="visit-session-heading">
+                        <span class="eyebrow">SERVICE <?= esc(str_pad((string) ($index + 1), 2, '0', STR_PAD_LEFT)) ?></span>
+                        <h2><?= esc($service['name']) ?></h2>
+                        <p><?= esc($service['duration_minutes']) ?> min · ₱<?= esc(number_format((float) $service['price'], 2)) ?></p>
+                    </div>
+                    <input type="hidden" name="sessions[<?= $index ?>][service_id]" value="<?= esc($service['id']) ?>">
+                    <div class="visit-session-fields">
+                        <div class="auth-field">
+                            <label for="session-date-<?= $index ?>">Appointment date</label>
+                            <input
+                                class="auth-input"
+                                type="date"
+                                id="session-date-<?= $index ?>"
+                                name="sessions[<?= $index ?>][appointment_date]"
+                                min="<?= esc($today) ?>"
+                                max="<?= esc($lastDate) ?>"
+                                value="<?= esc($date) ?>"
+                                required
+                            >
+                        </div>
+                        <div class="auth-field">
+                            <label for="session-time-<?= $index ?>">Start time</label>
+                            <input
+                                class="auth-input"
+                                type="time"
+                                id="session-time-<?= $index ?>"
+                                name="sessions[<?= $index ?>][time]"
+                                min="08:00"
+                                max="20:00"
+                                step="900"
+                                value="<?= esc($time) ?>"
+                                required
+                            >
+                            <p class="auth-hint">15-minute increments · subject to stylist availability</p>
+                        </div>
+                    </div>
+                </article>
+            <?php endforeach ?>
+
+            <a class="secondary-btn visit-add-service" href="<?= site_url('book') ?>"><?= icon('plus') ?> Add another service</a>
+        </div>
+
+        <aside class="panel booking-summary visit-summary">
+            <span class="eyebrow">VISIT SUMMARY</span>
+            <h2><?= count($services) ?> <?= count($services) === 1 ? 'service' : 'services' ?></h2>
+            <ul class="visit-summary-list">
+                <?php foreach ($services as $service): ?>
+                    <li>
+                        <span><?= esc($service['name']) ?><small><?= esc($service['duration_minutes']) ?> min</small></span>
+                        <strong>₱<?= esc(number_format((float) $service['price'], 2)) ?></strong>
+                    </li>
+                <?php endforeach ?>
+            </ul>
+            <div class="summary-rows">
+                <div><span>Visit total</span><strong>₱<?= esc(number_format((float) $total, 2)) ?></strong></div>
+                <div><span>Deposit due (20%)</span><strong>₱<?= esc(number_format($deposit, 2)) ?></strong></div>
+                <div><span>Balance at the studio</span><strong>₱<?= esc(number_format($balance, 2)) ?></strong></div>
+            </div>
+            <button class="primary-btn full-btn" type="submit">
+                Reserve all services
+                <?= icon('arrow-right') ?>
+            </button>
+            <p class="summary-note"><?= icon('lock') ?> All service times are held together for 15 minutes while you pay one deposit.</p>
+        </aside>
+    </div>
+</form>
+<?= $this->endSection() ?>

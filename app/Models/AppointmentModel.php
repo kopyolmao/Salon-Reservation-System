@@ -10,7 +10,7 @@ class AppointmentModel extends Model
     protected $primaryKey = 'id';
     protected $returnType = 'array';
     protected $allowedFields = [
-        'reference_number', 'customer_id', 'stylist_id', 'service_id', 'appointment_date',
+        'reference_number', 'customer_id', 'visit_id', 'stylist_id', 'service_id', 'appointment_date',
         'start_time', 'end_time', 'status', 'is_overtime',
         'payment_expires_at', 'confirmed_at', 'started_at', 'cancelled_at', 'expired_at', 'completed_at',
     ];

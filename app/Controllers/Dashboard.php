@@ -21,13 +21,13 @@ class Dashboard extends BaseController
     {
         $customerId = (int) session('user_id');
 
-        $select = 'appointments.*, s.name AS service_name, s.duration_minutes, st.first_name AS stylist_first, st.last_name AS stylist_last, t.payment_status, t.deposit_amount';
+        $select = 'appointments.*, s.name AS service_name, s.duration_minutes, st.first_name AS stylist_first, st.last_name AS stylist_last, t.payment_status, t.deposit_amount, t.appointment_id AS transaction_appointment_id';
 
         $upcoming = $this->customerAppointments($customerId)
             ->select($select)
             ->join('services s', 's.id = appointments.service_id', 'left')
             ->join('users st', 'st.id = appointments.stylist_id', 'left')
-            ->join('transactions t', 't.appointment_id = appointments.id', 'left')
+            ->join('transactions t', '(t.visit_id = appointments.visit_id OR t.appointment_id = appointments.id)', 'left')
             ->whereIn('appointments.status', ['pending_payment', 'confirmed', 'in_progress'])
             ->where('appointments.appointment_date >=', date('Y-m-d'))
             ->orderBy('appointments.appointment_date', 'ASC')
@@ -40,7 +40,7 @@ class Dashboard extends BaseController
             ->select($select)
             ->join('services s', 's.id = appointments.service_id', 'left')
             ->join('users st', 'st.id = appointments.stylist_id', 'left')
-            ->join('transactions t', 't.appointment_id = appointments.id', 'left')
+            ->join('transactions t', '(t.visit_id = appointments.visit_id OR t.appointment_id = appointments.id)', 'left')
             ->where('appointments.status', 'pending_payment')
             ->where('appointments.appointment_date >=', date('Y-m-d'))
             ->orderBy('appointments.appointment_date', 'ASC')
@@ -51,7 +51,7 @@ class Dashboard extends BaseController
             ->select($select)
             ->join('services s', 's.id = appointments.service_id', 'left')
             ->join('users st', 'st.id = appointments.stylist_id', 'left')
-            ->join('transactions t', 't.appointment_id = appointments.id', 'left')
+            ->join('transactions t', '(t.visit_id = appointments.visit_id OR t.appointment_id = appointments.id)', 'left')
             ->orderBy('appointments.appointment_date', 'DESC')
             ->orderBy('appointments.start_time', 'DESC')
             ->limit(6) // one extra; the upcoming appointment is removed below
@@ -64,7 +64,9 @@ class Dashboard extends BaseController
         ), 0, 5);
 
         $dueTotal = array_sum(array_map(
-            static fn (array $row): float => (float) ($row['deposit_amount'] ?? 0),
+            static fn (array $row): float => (int) ($row['id'] ?? 0) === (int) ($row['transaction_appointment_id'] ?? 0)
+                ? (float) ($row['deposit_amount'] ?? 0)
+                : 0.0,
             $due
         ));
 
@@ -112,7 +114,7 @@ class Dashboard extends BaseController
             ->join('services s', 's.id = appointments.service_id', 'left')
             ->join('users cu', 'cu.id = appointments.customer_id', 'left')
             ->join('users st', 'st.id = appointments.stylist_id', 'left')
-            ->join('transactions t', 't.appointment_id = appointments.id', 'left')
+            ->join('transactions t', '(t.visit_id = appointments.visit_id OR t.appointment_id = appointments.id)', 'left')
             ->where('appointment_date', $today)
             ->orderBy('start_time', 'ASC')
             ->limit(6)

@@ -46,6 +46,7 @@ if ($loggedIn) {
     if ($isStaff) {
         $nav[] = ['clients', 'users', 'Clients'];
         $nav[] = ['staff', 'team', 'Staff'];
+        $nav[] = ['staff/unavailability', 'clock', 'Unavailability'];
     }
 }
 ?>
@@ -121,7 +122,7 @@ if ($loggedIn) {
                         <input type="search" name="q" placeholder="Search appointments or clients" aria-label="Search appointments or clients" value="<?= esc(service('request')->getGet('q') ?? '') ?>">
                     </form>
                 <?php elseif ($loggedIn): ?>
-                    <span class="topbar-clock"><span>Salon time</span><span id="topbarClock"><?= esc(date('g:i A')) ?></span></span>
+                    <span class="topbar-clock"><span>Salon time</span><span id="topbarClock"><?= esc(date('l, F j, g:i A')) ?></span></span>
                 <?php else: ?>
                     <span class="topbar-wordmark">LUMÉ Beauty Studio</span>
                 <?php endif ?>

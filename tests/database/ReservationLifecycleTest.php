@@ -73,6 +73,45 @@ final class ReservationLifecycleTest extends CIUnitTestCase
         $this->assertSame('expired', $this->paymentStatus($booking['transaction']['id']));
     }
 
+    public function testMultiSessionVisitExpiresAsOneHold(): void
+    {
+        $visit = $this->bookVisit();
+        $this->db->table('appointments')->where('visit_id', $visit['visit']['id'])
+            ->update(['payment_expires_at' => date('Y-m-d H:i:s', time() - 60)]);
+
+        $stats = (new ReservationService())->expireDueHolds();
+
+        $this->assertSame(1, $stats['expired']);
+        $this->seeNumRecords(2, 'appointments', ['visit_id' => $visit['visit']['id'], 'status' => 'expired']);
+        $this->assertSame('expired', $this->paymentStatus($visit['transaction']['id']));
+    }
+
+    public function testPaidVisitConfirmsEverySessionTogether(): void
+    {
+        $visit = $this->bookVisit();
+        $paid = $this->paid();
+        $paid['amount'] = 25000;
+
+        $outcome = (new ReservationService())->markDepositPaid($visit['transaction']['id'], $paid);
+
+        $this->assertSame('confirmed', $outcome);
+        $this->seeNumRecords(2, 'appointments', ['visit_id' => $visit['visit']['id'], 'status' => 'confirmed']);
+        $this->assertSame('deposit_paid', $this->paymentStatus($visit['transaction']['id']));
+    }
+
+    public function testCancellingVisitCancelsAllSessionsAndFlagsOneRefund(): void
+    {
+        $visit = $this->bookVisit();
+        $paid = $this->paid();
+        $paid['amount'] = 25000;
+        (new ReservationService())->markDepositPaid($visit['transaction']['id'], $paid);
+
+        (new ReservationService())->cancel($visit['appointments'][0]['id'], $this->customerId);
+
+        $this->seeNumRecords(2, 'appointments', ['visit_id' => $visit['visit']['id'], 'status' => 'cancelled']);
+        $this->assertSame('refund_pending', $this->paymentStatus($visit['transaction']['id']));
+    }
+
     public function testPaidAppointmentNeverExpires(): void
     {
         $booking = $this->book();
@@ -346,6 +385,102 @@ final class ReservationLifecycleTest extends CIUnitTestCase
         $this->assertFalse($service->verifyWebhookSignature($body . ' ', 't=' . $timestamp . ',te=' . $signature));
     }
 
+    public function testLatePaymentForPastStartIsFlaggedForRefund(): void
+    {
+        $booking = $this->book();
+        $this->expireNow($booking['appointment']['id']);
+        $this->moveAppointmentToNow($booking['appointment']['id'], -7200, -3600);
+
+        $outcome = (new ReservationService())->markDepositPaid($booking['transaction']['id'], $this->paid());
+
+        $this->assertSame('refund_pending', $outcome);
+        $this->assertSame('expired', $this->appointmentStatus($booking['appointment']['id']));
+    }
+
+    public function testCancellingAfterStartIsRejected(): void
+    {
+        $booking = $this->book();
+        $this->moveAppointmentToNow($booking['appointment']['id'], -3600, 3600);
+
+        $this->expectException(RuntimeException::class);
+        (new ReservationService())->cancel($booking['appointment']['id'], $this->customerId);
+    }
+
+    public function testAutoCloseStampsScheduledEnd(): void
+    {
+        $booking = $this->book();
+        $service = new ReservationService();
+        $service->markDepositPaid($booking['transaction']['id'], $this->paid());
+        $this->moveAppointmentToNow($booking['appointment']['id'], -3600, 3600);
+        $service->transition($booking['appointment']['id'], 'in_progress');
+
+        $this->db->table('appointments')->where('id', $booking['appointment']['id'])->update([
+            'appointment_date' => date('Y-m-d', strtotime('-1 day')),
+            'start_time' => '09:00:00',
+            'end_time' => '10:00:00',
+        ]);
+
+        $this->assertSame(1, $service->completePastAppointments());
+        $row = $this->db->table('appointments')->where('id', $booking['appointment']['id'])->get()->getRowArray();
+        $this->assertSame(date('Y-m-d', strtotime('-1 day')) . ' 10:00:00', $row['completed_at']);
+    }
+
+    public function testWebhookSignatureRejectsOldTimestamp(): void
+    {
+        $config = config(PayMongo::class);
+        $config->webhookSecret = 'whsec_test_secret';
+
+        $service = new \App\Services\PayMongoService();
+        $body = '{"data":{"id":"evt_old"}}';
+        $timestamp = (string) (time() - 900);
+        $signature = hash_hmac('sha256', $timestamp . '.' . $body, 'whsec_test_secret');
+
+        $this->assertFalse($service->verifyWebhookSignature($body, 't=' . $timestamp . ',te=' . $signature));
+    }
+
+    public function testOffGridTimeIsRejectedByServer(): void
+    {
+        $this->expectException(RuntimeException::class);
+
+        (new BookingService())->book($this->customerId, $this->serviceId, $this->stylistId, $this->date, '09:07');
+    }
+
+    public function testDateOutsideBookingWindowIsRejected(): void
+    {
+        $far = date('Y-m-d', strtotime('+ ' . (BookingService::DATE_WINDOW_DAYS + 1) . ' days'));
+
+        $this->expectException(RuntimeException::class);
+
+        (new BookingService())->book($this->customerId, $this->serviceId, $this->stylistId, $far, '09:00');
+    }
+
+    public function testCollectBalanceMarksTransactionFullyPaid(): void
+    {
+        $booking = $this->book();
+        (new ReservationService())->markDepositPaid($booking['transaction']['id'], $this->paid());
+
+        $this->db->table('appointments')->where('id', $booking['appointment']['id'])
+            ->update(['status' => 'in_progress']);
+
+        (new ReservationService())->collectBalance($booking['transaction']['id'], 'cash', $this->stylistId);
+
+        $transaction = $this->db->table('transactions')->where('id', $booking['transaction']['id'])->get()->getRowArray();
+
+        $this->assertSame('fully_paid', $transaction['payment_status']);
+        $this->assertSame(0.0, (float) $transaction['remaining_balance']);
+        $this->assertSame('cash', $transaction['balance_method']);
+        $this->assertNotNull($transaction['balance_paid_at']);
+    }
+
+    public function testBalanceCannotBeCollectedBeforeCheckIn(): void
+    {
+        $booking = $this->book();
+        (new ReservationService())->markDepositPaid($booking['transaction']['id'], $this->paid());
+
+        $this->expectException(RuntimeException::class);
+        (new ReservationService())->collectBalance($booking['transaction']['id'], 'cash', $this->stylistId);
+    }
+
     private function moveAppointmentToNow(int $appointmentId, int $startOffset, int $endOffset): void
     {
         $start = time() + $startOffset;
@@ -388,6 +523,34 @@ final class ReservationLifecycleTest extends CIUnitTestCase
     private function book(): array
     {
         return (new BookingService())->book($this->customerId, $this->serviceId, $this->stylistId, $this->date, '09:00');
+    }
+
+    /**
+     * @return array{visit: array<string, mixed>, appointments: list<array<string, mixed>>, transaction: array<string, mixed>}
+     */
+    private function bookVisit(): array
+    {
+        $now = date('Y-m-d H:i:s');
+        $this->db->table('services')->insert([
+            'name' => 'Manicure',
+            'slug' => 'manicure',
+            'description' => 'Nail care',
+            'duration_minutes' => 30,
+            'price' => 750.00,
+            'is_active' => 1,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        $secondServiceId = (int) $this->db->insertID();
+        $this->db->table('stylist_skills')->insert([
+            'stylist_id' => $this->stylistId,
+            'service_id' => $secondServiceId,
+        ]);
+
+        return (new BookingService())->bookVisit($this->customerId, [
+            ['service_id' => $this->serviceId, 'appointment_date' => $this->date, 'time' => '09:00'],
+            ['service_id' => $secondServiceId, 'appointment_date' => $this->date, 'time' => '09:30'],
+        ]);
     }
 
     /**

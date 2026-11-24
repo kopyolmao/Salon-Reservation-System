@@ -46,11 +46,20 @@ $statusClass = [
         </header>
 
         <div class="ticket-card-body">
-            <div class="receipt-row"><span>Booking ID</span><strong><?= esc($appointment['reference_number']) ?></strong></div>
-            <div class="receipt-row"><span>Service</span><strong><?= esc($service['name'] ?? '') ?></strong></div>
-            <div class="receipt-row"><span>Stylist</span><strong><?= esc(trim(($stylist['first_name'] ?? '') . ' ' . ($stylist['last_name'] ?? ''))) ?></strong></div>
-            <div class="receipt-row"><span>Date</span><strong><?= esc(date('l, M j, Y', strtotime($appointment['appointment_date']))) ?></strong></div>
-            <div class="receipt-row"><span>Time</span><strong><?= esc(substr($appointment['start_time'], 0, 5)) ?> – <?= esc(substr($appointment['end_time'], 0, 5)) ?></strong></div>
+            <div class="receipt-row"><span>Visit ID</span><strong><?= esc($appointment['visit_reference'] ?? $appointment['reference_number']) ?></strong></div>
+            <?php if ($visitSessions !== []): ?>
+                <?php foreach ($visitSessions as $session): ?>
+                    <div class="receipt-row">
+                        <span><?= esc($session['service_name']) ?> · <?= esc(date('M j', strtotime($session['appointment_date']))) ?></span>
+                        <strong><?= esc(substr($session['start_time'], 0, 5)) ?>–<?= esc(substr($session['end_time'], 0, 5)) ?> · <?= esc(trim($session['stylist_first'] . ' ' . $session['stylist_last'])) ?></strong>
+                    </div>
+                <?php endforeach ?>
+            <?php else: ?>
+                <div class="receipt-row"><span>Service</span><strong><?= esc($service['name'] ?? '') ?></strong></div>
+                <div class="receipt-row"><span>Stylist</span><strong><?= esc(trim(($stylist['first_name'] ?? '') . ' ' . ($stylist['last_name'] ?? ''))) ?></strong></div>
+                <div class="receipt-row"><span>Date</span><strong><?= esc(date('l, M j, Y', strtotime($appointment['appointment_date']))) ?></strong></div>
+                <div class="receipt-row"><span>Time</span><strong><?= esc(substr($appointment['start_time'], 0, 5)) ?> – <?= esc(substr($appointment['end_time'], 0, 5)) ?></strong></div>
+            <?php endif ?>
 
             <?php if ($transaction): ?>
                 <div class="ticket-divider" aria-hidden="true"></div>
@@ -72,7 +81,7 @@ $statusClass = [
                 <?= icon('check') ?>
                 <div>
                     <strong>Your deposit has been received.</strong>
-                    <p>Your appointment is confirmed. The payment deadline no longer applies.</p>
+                    <p>Your visit is confirmed. The payment deadline no longer applies.</p>
                 </div>
             </div>
         <?php elseif ($expired): ?>

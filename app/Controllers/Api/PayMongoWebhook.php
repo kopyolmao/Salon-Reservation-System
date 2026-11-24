@@ -57,19 +57,11 @@ class PayMongoWebhook extends BaseController
         if (! $transaction) {
             log_message('warning', 'PayMongo event {event} could not be matched to a transaction.', ['event' => $eventId]);
 
-            return $this->response->setJSON(['received' => true, 'unmatched' => true]);
+            return $this->response->setStatusCode(503)->setJSON(['error' => 'Transaction not ready.']);
         }
 
         $transactionId = (int) $transaction['id'];
         $appointmentId = (int) $transaction['appointment_id'];
-
-        $db->table('payment_events')->insert([
-            'event_id' => $eventId,
-            'event_type' => $type,
-            'appointment_id' => $appointmentId,
-            'transaction_id' => $transactionId,
-            'received_at' => date('Y-m-d H:i:s'),
-        ]);
 
         try {
             if ($isFailed) {
@@ -83,7 +75,7 @@ class PayMongoWebhook extends BaseController
             if ($sessionId === '') {
                 log_message('warning', 'PayMongo paid event {event} has no checkout session.', ['event' => $eventId]);
 
-                return $this->response->setJSON(['received' => true, 'unmatched' => true]);
+                return $this->response->setStatusCode(503)->setJSON(['error' => 'Checkout not recorded yet.']);
             }
 
             // Trusted verification: never mark paid from the event payload alone.
@@ -95,8 +87,17 @@ class PayMongoWebhook extends BaseController
                     'session' => $sessionId,
                 ]);
 
-                return $this->response->setJSON(['received' => true, 'unverified' => true]);
+                // No dedupe row yet: let the provider retry once the read catches up.
+                return $this->response->setStatusCode(503)->setJSON(['error' => 'Payment not visible yet.']);
             }
+
+            $db->table('payment_events')->insert([
+                'event_id' => $eventId,
+                'event_type' => $type,
+                'appointment_id' => $appointmentId,
+                'transaction_id' => $transactionId,
+                'received_at' => date('Y-m-d H:i:s'),
+            ]);
 
             $expected = (int) round((float) $transaction['deposit_amount'] * 100);
 

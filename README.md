@@ -63,13 +63,25 @@ Composite primary key `(stylist_id, service_id)`. `stylist_id BIGINT UNSIGNED` r
 
 `id BIGINT UNSIGNED` primary key; `stylist_id BIGINT UNSIGNED` references `users(id)` with `ON DELETE CASCADE`; `start_date DATE NOT NULL`; `end_date DATE NOT NULL`; nullable `reason VARCHAR(255)`; `status ENUM('pending','approved','rejected') NOT NULL DEFAULT 'pending'`; nullable `approved_by BIGINT UNSIGNED` references `users(id)` with `ON DELETE SET NULL`; nullable timestamps.
 
+### `stylist_blocks` — time-specific unavailability
+
+`id BIGINT UNSIGNED` primary key; `stylist_id BIGINT UNSIGNED` references `users(id)` with `ON DELETE CASCADE`; `block_date DATE NOT NULL`; `start_time TIME NOT NULL`; `end_time TIME NOT NULL`; nullable `reason VARCHAR(255)` and `created_by BIGINT UNSIGNED`; nullable timestamps; index `(stylist_id, block_date)`. A block removes those minutes from availability and rejects overlapping bookings, reschedules, and reassignments.
+
 ### `appointments` — bookings
 
-`id BIGINT UNSIGNED` primary key; unique `reference_number VARCHAR(32) NOT NULL`; `customer_id` and `stylist_id` are `BIGINT UNSIGNED` user references; `service_id INT UNSIGNED` references `services(id)`; `appointment_date DATE NOT NULL`; `start_time TIME NOT NULL`; `end_time TIME NOT NULL`; `status ENUM('pending_payment','confirmed','in_progress','completed','cancelled') NOT NULL DEFAULT 'pending_payment'`; `is_overtime TINYINT(1) NOT NULL DEFAULT 0`; nullable timestamps; index `(appointment_date, stylist_id)`. The customer foreign key uses `ON DELETE CASCADE`; stylist and service foreign keys use `ON DELETE RESTRICT`.
+`id BIGINT UNSIGNED` primary key; unique `reference_number VARCHAR(32) NOT NULL`; `customer_id` and `stylist_id` are `BIGINT UNSIGNED` user references; `service_id INT UNSIGNED` references `services(id)`; `appointment_date DATE NOT NULL`; `start_time TIME NOT NULL`; `end_time TIME NOT NULL`; `status ENUM('pending_payment','confirmed','in_progress','completed','cancelled','expired','no_show') NOT NULL DEFAULT 'pending_payment'`; `is_overtime TINYINT(1) NOT NULL DEFAULT 0`; nullable `payment_expires_at`, `started_at`, `completed_at`, `cancelled_at`, `expired_at`, and timestamps; index `(appointment_date, stylist_id)`. The customer foreign key uses `ON DELETE CASCADE`; stylist and service foreign keys use `ON DELETE RESTRICT`.
 
 ### `transactions` — payment and PayMongo audit data
 
-`id BIGINT UNSIGNED` primary key; `appointment_id BIGINT UNSIGNED NOT NULL` references `appointments(id)` with `ON DELETE CASCADE`; `total_amount DECIMAL(10,2) NOT NULL`; `deposit_percentage DECIMAL(5,2) NOT NULL DEFAULT 20.00`; `deposit_amount DECIMAL(10,2) NOT NULL`; `remaining_balance DECIMAL(10,2) NOT NULL`; nullable `paymongo_payment_intent_id VARCHAR(100)`, `paymongo_payment_id VARCHAR(100)`, `paymongo_refund_id VARCHAR(100)`, `payment_method VARCHAR(50)`, and `paid_at DATETIME`; `payment_status ENUM('unpaid','deposit_paid','fully_paid','refunded') NOT NULL DEFAULT 'unpaid'`; nullable timestamps.
+`id BIGINT UNSIGNED` primary key; `appointment_id BIGINT UNSIGNED NOT NULL` references `appointments(id)` with `ON DELETE CASCADE`; `total_amount DECIMAL(10,2) NOT NULL`; `deposit_percentage DECIMAL(5,2) NOT NULL DEFAULT 20.00`; `deposit_amount DECIMAL(10,2) NOT NULL`; `remaining_balance DECIMAL(10,2) NOT NULL`; nullable `paymongo_payment_intent_id VARCHAR(100)`, `paymongo_payment_id VARCHAR(100)`, `paymongo_refund_id VARCHAR(100)`, `payment_method VARCHAR(50)`, `paid_at DATETIME`, `balance_paid_at DATETIME`, `balance_method VARCHAR(30)`, and `balance_collected_by BIGINT UNSIGNED`; `payment_status ENUM('unpaid','deposit_paid','fully_paid','refunded') NOT NULL DEFAULT 'unpaid'`; nullable timestamps. Staff record the in-studio balance; the row then becomes `fully_paid` and `remaining_balance` becomes 0.
+
+### `reminders` — idempotent reminder claims
+
+`id BIGINT UNSIGNED` primary key; `appointment_id BIGINT UNSIGNED` references `appointments(id)` with `ON DELETE CASCADE`; `kind ENUM('24h','1h','start')`; nullable `sent_at` and timestamps; unique key `(appointment_id, kind)`. A failed send releases its claim so the next run retries.
+
+### `password_resets` — account recovery
+
+`id BIGINT UNSIGNED` primary key; `user_id BIGINT UNSIGNED` references `users(id)` with `ON DELETE CASCADE`; `email VARCHAR(190)`; unique `token_hash VARCHAR(64)` storing a SHA-256 digest; `expires_at DATETIME`; nullable `used_at`, `ip_address`, and timestamps.
 
 ## Booking and availability rules
 
@@ -97,8 +109,8 @@ If any booking has no qualifying replacement, abort the operation with a rule vi
 
 Cancellation eligibility is evaluated by calendar date in the salon's configured timezone. Retrieve the appointment and its transaction before applying the rules.
 
-- **On or after the appointment date:** reject the cancellation request and do not initiate a refund. The specification describes the appointment as forfeited/cancelled while preserving the `deposit_paid` payment status; implement and present this outcome consistently, with an audit record and clear message: “Cancellations on the appointment day are non-refundable.”
-- **Before the appointment date:** request a PayMongo refund for the deposit, converting the amount to centavos (`deposit_amount * 100`). Include the payment ID and reason `requested_by_customer`. Only mark the transaction refunded and appointment cancelled after a successful, verified refund response; persist the refund ID and notify the customer by Gmail.
+- **At or after the start time:** reject the cancellation request. The slot has already been consumed.
+- **Before the start time:** cancel the appointment and mark any captured deposit `refund_pending`. The 20% deposit is refunded to the original payment method when staff submit the PayMongo refund (`POST /refunds`, amount in centavos, `reason=requested_by_customer`). Only mark the transaction refunded after a successful response, and persist the refund ID.
 
 Handle provider failures and retries idempotently; do not mark a refund complete merely because a request was sent.
 
@@ -226,10 +238,11 @@ php spark serve
 
 ## Scheduled task
 
-Add a cron entry to release expired payment holds every minute:
+Run both booking jobs every minute:
 
 ```cron
 * * * * * cd /path-to-project && php spark bookings:expire-pending >> /dev/null 2>&1
+* * * * * cd /path-to-project && php spark bookings:send-reminders >> /dev/null 2>&1
 ```
 
 ## Security and operational requirements

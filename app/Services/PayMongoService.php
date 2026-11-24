@@ -32,10 +32,11 @@ class PayMongoService
     /**
      * @param array<string, mixed> $appointment
      * @param array<string, mixed> $transaction
+     * @param list<array<string, mixed>> $sessions
      *
      * @return array{id: string, checkout_url: string}
      */
-    public function createCheckoutSession(array $appointment, array $transaction): array
+    public function createCheckoutSession(array $appointment, array $transaction, array $sessions = []): array
     {
         $amount = (int) round((float) $transaction['deposit_amount'] * 100);
 
@@ -43,24 +44,32 @@ class PayMongoService
             throw new RuntimeException('The deposit amount is invalid.');
         }
 
+        $serviceNames = array_values(array_unique(array_map(
+            static fn (array $session): string => (string) $session['service_name'],
+            $sessions
+        )));
+        $visitReference = (string) ($appointment['visit_reference'] ?? $appointment['reference_number']);
+        $description = 'Booking ' . $visitReference . ($serviceNames === [] ? '' : ': ' . implode(', ', $serviceNames));
         $payload = [
             'data' => [
                 'attributes' => [
                     'line_items' => [[
                         'currency' => 'PHP',
                         'amount' => $amount,
-                        'name' => $appointment['service_name'] . ' deposit',
+                        'name' => count($serviceNames) > 1 ? 'Visit deposit' : ($serviceNames[0] ?? $appointment['service_name']) . ' deposit',
                         'quantity' => 1,
-                        'description' => 'Booking ' . $appointment['reference_number'],
+                        'description' => mb_substr($description, 0, 250),
                     ]],
                     'payment_method_types' => ['card', 'gcash', 'paymaya'],
                     'success_url' => site_url('payments/' . $appointment['id'] . '/return'),
                     'cancel_url' => site_url('payments/' . $appointment['id']),
-                    'description' => 'LUMÉ deposit for ' . $appointment['reference_number'],
+                    'description' => 'LUMÉ deposit for ' . $visitReference,
                     'metadata' => [
                         'appointment_id' => (string) $appointment['id'],
                         'transaction_id' => (string) $transaction['id'],
-                        'reference_number' => $appointment['reference_number'],
+                        'visit_id' => (string) ($appointment['visit_id'] ?? ''),
+                        'reference_number' => $visitReference,
+                        'session_count' => (string) max(1, count($sessions)),
                     ],
                 ],
             ],
@@ -103,6 +112,39 @@ class PayMongoService
     }
 
     /**
+     * @return array{id: string, status: string}
+     */
+    public function refundPayment(string $paymentId, int $amount, string $notes): array
+    {
+        if ($paymentId === '' || $amount < 100) {
+            throw new RuntimeException('The payment cannot be refunded.');
+        }
+
+        $payload = [
+            'data' => [
+                'attributes' => [
+                    'amount' => $amount,
+                    'payment_id' => $paymentId,
+                    'reason' => 'requested_by_customer',
+                    'notes' => mb_substr($notes, 0, 255),
+                ],
+            ],
+        ];
+
+        $response = $this->request('POST', '/refunds', $payload);
+        $data = $response['data'] ?? [];
+
+        if (empty($data['id'])) {
+            throw new RuntimeException('PayMongo did not return a refund reference.');
+        }
+
+        return [
+            'id' => (string) $data['id'],
+            'status' => (string) ($data['attributes']['status'] ?? 'pending'),
+        ];
+    }
+
+    /**
      * PayMongo signs `timestamp.body` with HMAC-SHA256. Header format:
      * `t=123,te=<test signature>,li=<live signature>`.
      */
@@ -126,6 +168,10 @@ class PayMongoService
         $signature = $parts['te'] ?? $parts['li'] ?? null;
 
         if ($timestamp === null || $signature === null) {
+            return false;
+        }
+
+        if (abs(time() - (int) $timestamp) > 300) {
             return false;
         }
 

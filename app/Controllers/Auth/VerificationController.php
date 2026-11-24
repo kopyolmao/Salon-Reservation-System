@@ -3,6 +3,7 @@
 namespace App\Controllers\Auth;
 
 use App\Controllers\BaseController;
+use App\Models\ServiceModel;
 use App\Models\UserModel;
 use App\Services\AuditService;
 use App\Services\VerificationService;
@@ -21,7 +22,7 @@ class VerificationController extends BaseController
         if (! empty($user['email_verified_at'])) {
             session()->set('email_verified', true);
 
-            return redirect()->to('/dashboard');
+            return $this->afterVerificationRedirect();
         }
 
         return view('auth/verify', ['email' => $user['email']]);
@@ -44,7 +45,7 @@ class VerificationController extends BaseController
         session()->set('email_verified', true);
         (new AuditService())->record('account.email_verified', (int) $user['id'], 'user', (int) $user['id']);
 
-        return redirect()->to('/dashboard')->with('success', 'Email verified. You can now book an appointment.');
+        return $this->afterVerificationRedirect('Email verified. You can now book an appointment.');
     }
 
     public function resend()
@@ -56,7 +57,7 @@ class VerificationController extends BaseController
         }
 
         if (! empty($user['email_verified_at'])) {
-            return redirect()->to('/dashboard');
+            return $this->afterVerificationRedirect();
         }
 
         try {
@@ -107,5 +108,39 @@ class VerificationController extends BaseController
     private function currentUser(): ?array
     {
         return (new UserModel())->find((int) session('user_id'));
+    }
+
+    private function afterVerificationRedirect(?string $successMessage = null)
+    {
+        if ((array) session('booking_cart_service_ids') !== []) {
+            session()->remove('pending_booking_service_id');
+            $redirect = redirect()->to('/book/visit');
+
+            return $successMessage ? $redirect->with('success', $successMessage) : $redirect;
+        }
+
+        $serviceId = (int) session('pending_booking_service_id');
+
+        if ($serviceId > 0) {
+            session()->remove('pending_booking_service_id');
+            $service = (new ServiceModel())
+                ->where('is_active', 1)
+                ->find($serviceId);
+
+            if ($service) {
+                $redirect = redirect()->to('/book/' . $serviceId);
+
+                return $successMessage ? $redirect->with('success', $successMessage) : $redirect;
+            }
+
+            return redirect()->to('/dashboard')->with(
+                'error',
+                'Your selected service is no longer available. Please choose another service.'
+            );
+        }
+
+        $redirect = redirect()->to('/dashboard');
+
+        return $successMessage ? $redirect->with('success', $successMessage) : $redirect;
     }
 }

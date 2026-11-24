@@ -5,13 +5,21 @@
 
 <div class="auth-form-head">
     <h1 class="auth-title">Create your account</h1>
-    <p class="auth-subtitle">Join LUMÉ to book, reschedule, and keep every visit in one place.</p>
+    <p class="auth-subtitle">
+        Join LUMÉ to book, reschedule, and keep every visit in one place.
+        <?php if (! empty($cartServices)): ?>
+            Your visit includes <?= esc(count($cartServices)) ?> <?= count($cartServices) === 1 ? 'service' : 'services' ?>. Verify your email to choose a time for each.
+        <?php elseif (! empty($selectedService)): ?>
+            We'll take you to booking for <?= esc($selectedService['name']) ?> after email verification.
+        <?php endif ?>
+    </p>
 </div>
 
 <?= $this->include('auth/flash') ?>
 
 <form class="auth-form auth-form-register" method="post" action="<?= site_url('register') ?>" data-auth-form>
     <?= csrf_field() ?>
+    <input type="hidden" name="service_id" value="<?= esc($selectedService['id'] ?? '') ?>">
 
     <div class="auth-field-row">
         <div class="auth-field auth-field-float">
@@ -160,5 +168,5 @@
     </button>
 </form>
 
-<p class="auth-alt">Already a client? <a href="<?= site_url('login') ?>">Sign in</a></p>
+<p class="auth-alt">Already a client? <a href="<?= site_url('login' . (! empty($selectedService['id']) ? '?service_id=' . (int) $selectedService['id'] : '')) ?>">Sign in</a></p>
 <?= $this->endSection() ?>

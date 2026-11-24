@@ -12,6 +12,11 @@ $routes->get('logout', 'Auth\LoginController::logout');
 $routes->get('register', 'Auth\RegisterController::showRegister');
 $routes->post('register', 'Auth\RegisterController::register');
 
+$routes->get('forgot-password', 'Auth\PasswordResetController::showRequest');
+$routes->post('forgot-password', 'Auth\PasswordResetController::send');
+$routes->get('reset-password/(:segment)', 'Auth\PasswordResetController::showReset/$1');
+$routes->post('reset-password', 'Auth\PasswordResetController::reset');
+
 $routes->get('verify-email', 'Auth\VerificationController::show', ['filter' => 'auth']);
 $routes->post('verify-email', 'Auth\VerificationController::verify', ['filter' => 'auth']);
 $routes->post('verify-email/resend', 'Auth\VerificationController::resend', ['filter' => 'auth']);
@@ -21,6 +26,10 @@ $routes->get('dashboard', 'Dashboard::index', ['filter' => 'auth']);
 
 $routes->get('appointments', 'Appointments::index', ['filter' => 'auth']);
 $routes->post('appointments/(:num)/status', 'Appointments::updateStatus/$1', ['filter' => ['auth', 'role:superadmin,manager,receptionist,stylist']]);
+$routes->post('appointments/(:num)/refund', 'Appointments::refund/$1', ['filter' => ['auth', 'role:superadmin,manager,receptionist']]);
+$routes->post('appointments/(:num)/balance', 'Appointments::collectBalance/$1', ['filter' => ['auth', 'role:superadmin,manager,receptionist']]);
+$routes->get('appointments/(:num)/reassign', 'Appointments::reassignForm/$1', ['filter' => ['auth', 'role:superadmin,manager,receptionist']]);
+$routes->post('appointments/(:num)/reassign', 'Appointments::reassignSave/$1', ['filter' => ['auth', 'role:superadmin,manager,receptionist']]);
 
 $routes->get('services', 'ServiceCatalog::index', ['filter' => ['auth', 'role:superadmin,manager,receptionist,stylist']]);
 $routes->get('services/new', 'ServiceCatalog::create', ['filter' => ['auth', 'role:superadmin,manager']]);
@@ -31,6 +40,9 @@ $routes->post('services/(:num)/toggle', 'ServiceCatalog::toggle/$1', ['filter' =
 $routes->get('clients', 'Clients::index', ['filter' => ['auth', 'role:superadmin,manager,receptionist']]);
 $routes->get('staff', 'Staff::index', ['filter' => ['auth', 'role:superadmin,manager,receptionist']]);
 $routes->get('staff/availability', 'Staff::availability', ['filter' => ['auth', 'role:superadmin,manager,receptionist']]);
+$routes->get('staff/unavailability', 'Staff::unavailability', ['filter' => ['auth', 'role:superadmin,manager,receptionist']]);
+$routes->post('staff/unavailability', 'Staff::saveUnavailability', ['filter' => ['auth', 'role:superadmin,manager']]);
+$routes->post('staff/unavailability/(:num)/delete', 'Staff::deleteUnavailability/$1', ['filter' => ['auth', 'role:superadmin,manager']]);
 $routes->get('staff/new', 'Staff::create', ['filter' => ['auth', 'role:superadmin,manager']]);
 $routes->post('staff', 'Staff::store', ['filter' => ['auth', 'role:superadmin,manager']]);
 $routes->get('staff/(:num)/edit', 'Staff::edit/$1', ['filter' => ['auth', 'role:superadmin,manager']]);
@@ -38,7 +50,11 @@ $routes->post('staff/(:num)', 'Staff::update/$1', ['filter' => ['auth', 'role:su
 $routes->post('staff/(:num)/toggle', 'Staff::toggle/$1', ['filter' => ['auth', 'role:superadmin,manager']]);
 $routes->post('staff/(:num)/delete', 'Staff::delete/$1', ['filter' => ['auth', 'role:superadmin,manager']]);
 
+$routes->post('book/cart/add', 'Customer\BookingController::addToCart');
+$routes->post('book/cart/remove', 'Customer\BookingController::removeFromCart');
 $routes->get('book', 'Customer\BookingController::index', ['filter' => ['auth', 'role:customer', 'verified']]);
+$routes->get('book/visit', 'Customer\BookingController::visit', ['filter' => ['auth', 'role:customer', 'verified']]);
+$routes->post('book/visit', 'Customer\BookingController::createVisit', ['filter' => ['auth', 'role:customer', 'verified']]);
 $routes->get('book/confirmation/(:num)', 'Customer\BookingController::confirmation/$1', ['filter' => ['auth', 'role:customer', 'verified']]);
 $routes->get('book/(:num)/times', 'Customer\BookingController::times/$1', ['filter' => ['auth', 'role:customer', 'verified']]);
 $routes->get('book/(:num)', 'Customer\BookingController::show/$1', ['filter' => ['auth', 'role:customer', 'verified']]);

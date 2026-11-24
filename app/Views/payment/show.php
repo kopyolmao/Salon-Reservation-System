@@ -48,7 +48,7 @@ $paymentLabel = [
     <div>
         <span class="eyebrow">DEPOSIT PAYMENT</span>
         <h1><?= $cancelled ? 'Reservation cancelled' : ($expired ? 'Reservation expired' : ($paid ? 'Deposit paid' : 'Pay your deposit')) ?></h1>
-        <p>Booking <?= esc($appointment['reference_number']) ?></p>
+        <p>Visit <?= esc($appointment['visit_reference'] ?? $appointment['reference_number']) ?></p>
     </div>
     <a class="secondary-btn" href="<?= site_url('appointments') ?>"><?= icon('arrow-left') ?> My bookings</a>
 </div>
@@ -120,10 +120,22 @@ $paymentLabel = [
             <span class="status <?= esc($statusClass) ?>"><?= esc($statusLabel) ?></span>
         </header>
 
-        <h3><?= esc($appointment['service_name']) ?></h3>
-        <p class="row-muted">with <?= esc($appointment['stylist_first'] . ' ' . $appointment['stylist_last']) ?></p>
+        <?php if ($appointment['visit_sessions'] !== []): ?>
+            <h3><?= count($appointment['visit_sessions']) ?> service<?= count($appointment['visit_sessions']) === 1 ? '' : 's' ?> in this visit</h3>
+        <?php else: ?>
+            <h3><?= esc($appointment['service_name']) ?></h3>
+            <p class="row-muted">with <?= esc($appointment['stylist_first'] . ' ' . $appointment['stylist_last']) ?></p>
+        <?php endif ?>
 
         <div class="receipt-rows">
+            <?php if (count($appointment['visit_sessions']) > 1): ?>
+                <?php foreach ($appointment['visit_sessions'] as $session): ?>
+                    <div class="receipt-row">
+                        <span><?= esc($session['service_name']) ?> · <?= esc(date('M j, Y', strtotime($session['appointment_date']))) ?></span>
+                        <strong>₱<?= esc(number_format((float) $session['price'], 2)) ?></strong>
+                    </div>
+                <?php endforeach ?>
+            <?php endif ?>
             <div class="receipt-row"><span>Date</span><strong><?= esc(date('l, M j, Y', strtotime($appointment['appointment_date']))) ?></strong></div>
             <div class="receipt-row"><span>Time</span><strong><?= esc(substr($appointment['start_time'], 0, 5)) ?> – <?= esc(substr($appointment['end_time'], 0, 5)) ?></strong></div>
             <div class="receipt-row"><span>Duration</span><strong><?= esc($appointment['duration_minutes']) ?> min</strong></div>

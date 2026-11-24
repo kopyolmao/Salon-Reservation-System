@@ -251,6 +251,150 @@
         });
     });
 
+    var cartForms = document.querySelectorAll('form[data-cart-form]');
+    var submitCartForm = function (form, retried) {
+        return fetch(form.action, {
+            method: 'POST',
+            body: new FormData(form),
+            credentials: 'same-origin',
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest',
+                'Accept': 'application/json'
+            }
+        })
+            .then(function (response) {
+                if (response.status === 403) {
+                    if (retried) {
+                        throw new Error('Your booking request was rejected. Reload the page and try again.');
+                    }
+
+                    var csrfField = form.querySelector('input[type="hidden"]');
+                    if (!csrfField) {
+                        throw new Error('Your security token could not be refreshed. Reload the page and try again.');
+                    }
+
+                    return fetch(window.location.href, {
+                        credentials: 'same-origin',
+                        headers: { 'Accept': 'text/html' }
+                    })
+                        .then(function (refreshResponse) {
+                            if (!refreshResponse.ok) {
+                                throw new Error('Your security token could not be refreshed. Reload the page and try again.');
+                            }
+                            return refreshResponse.text();
+                        })
+                        .then(function (html) {
+                            var refreshedPage = new DOMParser().parseFromString(html, 'text/html');
+                            var freshToken = Array.prototype.find.call(
+                                refreshedPage.querySelectorAll('input[type="hidden"]'),
+                                function (input) { return input.name === csrfField.name; }
+                            );
+
+                            if (!freshToken) {
+                                throw new Error('Your security token could not be refreshed. Reload the page and try again.');
+                            }
+
+                            Array.prototype.forEach.call(document.querySelectorAll('input'), function (input) {
+                                if (input.name === csrfField.name) {
+                                    input.value = freshToken.value;
+                                }
+                            });
+
+                            return submitCartForm(form, true);
+                        });
+                }
+
+                return response.json().then(function (payload) {
+                    if (payload.csrfName && payload.csrfHash) {
+                        Array.prototype.forEach.call(document.querySelectorAll('input'), function (input) {
+                            if (input.name === payload.csrfName) {
+                                input.value = payload.csrfHash;
+                            }
+                        });
+                    }
+
+                    if (!response.ok) {
+                        throw new Error(payload.message || 'The service menu could not be updated. Please try again.');
+                    }
+
+                    return payload;
+                });
+            });
+    };
+
+    Array.prototype.forEach.call(cartForms, function (form) {
+        form.addEventListener('submit', function (event) {
+            if (!window.fetch || form.dataset.submitting === '1') {
+                if (form.dataset.submitting === '1') {
+                    event.preventDefault();
+                }
+                return;
+            }
+
+            event.preventDefault();
+            form.dataset.submitting = '1';
+
+            var button = form.querySelector('button[type="submit"]');
+            var status = document.querySelector('[data-cart-status]');
+            if (button) {
+                button.disabled = true;
+            }
+            if (status) {
+                status.textContent = '';
+                status.hidden = true;
+            }
+
+            submitCartForm(form, false)
+                .then(function (payload) {
+                    var cartIds = payload.cartIds.map(Number);
+
+                    Array.prototype.forEach.call(document.querySelectorAll('form[data-cart-form]'), function (cartForm) {
+                        var serviceField = cartForm.querySelector('input[name="service_id"]');
+                        var serviceId = serviceField ? Number(serviceField.value) : 0;
+                        var inCart = cartIds.indexOf(serviceId) !== -1;
+                        var cartButton = cartForm.querySelector('button[type="submit"]');
+                        var label = cartForm.querySelector('[data-cart-label]');
+                        var indicator = cartForm.querySelector('[data-cart-indicator]');
+
+                        cartForm.action = inCart ? cartForm.dataset.removeUrl : cartForm.dataset.addUrl;
+
+                        if (cartButton) {
+                            cartButton.setAttribute('aria-pressed', inCart ? 'true' : 'false');
+                            cartButton.classList.toggle('is-in-cart', inCart);
+                        }
+                        if (label) {
+                            label.textContent = inCart ? 'Remove from visit' : 'Add to visit';
+                        }
+                        if (indicator) {
+                            indicator.textContent = inCart ? '−' : '+';
+                        }
+                    });
+
+                    var summary = document.querySelector('[data-cart-summary="' + form.dataset.cartContext + '"]');
+                    if (summary) {
+                        summary.innerHTML = payload.summaryHtml;
+                    }
+
+                    if (status) {
+                        status.textContent = payload.message;
+                        status.hidden = false;
+                    }
+                })
+                .catch(function (error) {
+                    if (status) {
+                        status.textContent = error.message || 'The service menu could not be updated. Please try again.';
+                        status.hidden = false;
+                    }
+                })
+                .then(function () {
+                    form.dataset.submitting = '0';
+                    if (button) {
+                        button.disabled = false;
+                    }
+                });
+        });
+    });
+
     var authForms = document.querySelectorAll('form[data-auth-form]');
     Array.prototype.forEach.call(authForms, function (form) {
         form.addEventListener('submit', function (event) {
@@ -282,6 +426,8 @@
         var salonTime = new Intl.DateTimeFormat('en-US', {
             timeZone: 'Asia/Manila',
             weekday: 'long',
+            month: 'long',
+            day: 'numeric',
             hour: 'numeric',
             minute: '2-digit',
             hour12: true

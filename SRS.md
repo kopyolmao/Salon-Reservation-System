@@ -38,8 +38,9 @@ Out of scope: walk-ins, queue tickets, check-in, multi-service visits, reschedul
 |---|---|
 | Slot | A start minute plus the service duration, assigned to one stylist |
 | Hold | A `pending_payment` reservation whose slot is locked until `payment_expires_at` |
-| Deposit | 20% of the service price, required to confirm a reservation |
-| Balance | Service price minus deposit, settled in studio |
+| Visit | A customer's set of one or more service sessions reserved together |
+| Deposit | 20% of the combined service prices, required to confirm a visit |
+| Balance | Visit total minus deposit, settled in studio |
 | Stylist | User qualified for a service through `stylist_skills` and rostered through `stylist_schedules` |
 | Studio time | `Asia/Manila`; all stored dates and times are studio-local |
 | Active reservation | Status `pending_payment`, `confirmed`, or `in_progress`; blocks its slot |
@@ -84,8 +85,8 @@ Customers can only reach their own appointments and payments. Every ownership ch
 ### 2.4 Design constraints
 
 - Reservations are advance-only. No walk-in, queue, or check-in flows.
-- One service per reservation.
-- Deposit is fixed at 20% of the service price; amounts are calculated server-side only.
+- One or more services per visit; every service is scheduled as its own appointment session.
+- Deposit is fixed at 20% of the combined visit total; amounts are calculated server-side only.
 - Reservation state changes must go through `ReservationService`; controllers may not invent transitions.
 - Paid transactions must never be expired or silently refunded.
 - Every consequential action writes an audit record; audit failure must not roll back the action.
@@ -146,17 +147,17 @@ Customers can only reach their own appointments and payments. Every ownership ch
 
 | ID | Requirement |
 |---|---|
-| FR-B1 | A verified customer shall choose a service, then a date from a month calendar with month tabs, and a start time from a period-grouped 15-minute grid. |
-| FR-B2 | The system shall compute end time as start time plus the service duration. |
+| FR-B1 | A verified customer shall choose one or more services and choose a date and start time for each service session. |
+| FR-B2 | The system shall compute each session's end time as its start time plus the selected service duration. |
 | FR-B3 | A stylist shall be available only if: the stylist is active, qualified for the service, rostered on that weekday, not on approved leave, and the whole service fits inside the shift. |
 | FR-B4 | A stylist shall be unavailable if any active reservation overlaps `[start, end)`. Adjacent times (`end == next start`) are allowed. |
 | FR-B5 | The system shall assign the first available stylist in name order. |
 | FR-B6 | If the chosen stylist is taken between availability check and booking lock, the system shall try the next available stylist. |
-| FR-B7 | Booking shall create, in one transaction, a `pending_payment` appointment and an `unpaid` transaction with server-calculated total, 20% deposit, and remaining balance. |
-| FR-B8 | Booking shall set `payment_expires_at = now + 15 minutes`. |
-| FR-B9 | Booking shall generate a unique reference number (`BK` + date + random hex). |
+| FR-B7 | Booking shall atomically create one visit, a `pending_payment` appointment for every selected service, and one shared `unpaid` transaction with the combined total, 20% deposit, and remaining balance. |
+| FR-B8 | Booking shall set the same `payment_expires_at = now + 15 minutes` on every session in the visit. |
+| FR-B9 | Booking shall generate unique references for the visit and each appointment session. |
 | FR-B10 | Start times for today that have already passed shall not be offered. |
-| FR-B11 | The system shall audit `appointment.created`. |
+| FR-B11 | The system shall audit each `appointment.created` and the containing `visit.created`. |
 | FR-B12 | Dates with no free start time and times that are past, taken, or too short for the whole service shall be disabled and visibly grayed out; the page shall select the first available date by default. |
 | FR-B13 | With JavaScript enabled, choosing a date shall fetch and replace only the time panel, the selected date state, and the summary date without reloading the page; the same links shall fall back to a full page load without JavaScript. |
 
@@ -164,15 +165,15 @@ Customers can only reach their own appointments and payments. Every ownership ch
 
 | ID | Requirement |
 |---|---|
-| FR-P1 | The payment page shall show service total, required deposit, remaining balance, reservation date/time, status, and deadline. |
+| FR-P1 | The payment page shall show every service session, the combined total, required deposit, remaining balance, status, and shared deadline. |
 | FR-P2 | Checkout shall be created server-side with the deposit amount; the client shall not submit amounts. |
 | FR-P3 | Payment shall use PayMongo hosted checkout for card and e-wallet methods. |
 | FR-P4 | The system shall accept a payment only after verifying the webhook signature. |
 | FR-P5 | The system shall verify that paid amount equals the deposit and the currency is `PHP` before confirming. |
 | FR-P6 | Payment processing shall be idempotent: duplicate events and repeated reconciliation shall not double-confirm or double-record. |
-| FR-P7 | A verified deposit shall move the appointment to `confirmed`, set `confirmed_at`, clear `payment_expires_at`, and mark the transaction `deposit_paid`. |
+| FR-P7 | A verified deposit shall confirm every session in the visit, set `confirmed_at`, clear `payment_expires_at`, and mark the shared transaction `deposit_paid`. |
 | FR-P8 | A paid transaction shall never be expired, even if the deadline passed. |
-| FR-P9 | Payment received after the hold expired shall be recorded; if the slot was reassigned, the transaction shall become `refund_pending` and the appointment shall not be confirmed. |
+| FR-P9 | Payment received after the visit hold expired shall be recorded; the visit shall only be reconfirmed if every session is still in the future and available, otherwise the shared transaction shall become `refund_pending` and no session shall be confirmed. |
 | FR-P10 | The system shall audit `payment.deposit_recorded`, `payment.failed`, and `payment.refund_pending`. |
 | FR-P11 | Refunds shall be executed manually by the salon; the system only flags `refund_pending`. |
 
@@ -234,8 +235,8 @@ Customers can only reach their own appointments and payments. Every ownership ch
 | ID | Rule |
 |---|---|
 | BR-1 | Advance reservations only; no walk-ins or same-visit queueing. |
-| BR-2 | One service per reservation. |
-| BR-3 | Deposit is 20% of the service price; balance is paid in studio. |
+| BR-2 | A visit contains one or more service sessions; each session has its own date, time, stylist, and appointment status. |
+| BR-3 | One 20% deposit is calculated on the combined visit total; the remaining balance is paid in studio. |
 | BR-4 | A slot is held for 15 minutes from booking creation. Architecture target is 15 + 2 grace minutes; grace is not implemented. |
 | BR-5 | Paid reservations are never expired automatically. |
 | BR-6 | Cancelled or late paid deposits become `refund_pending`; no automatic refunds. |
@@ -329,8 +330,9 @@ Customers can only reach their own appointments and payments. Every ownership ch
 | `stylist_skills` | Qualification | stylist × service |
 | `stylist_schedules` | Weekly roster | stylist, weekday, shift start/end, working flag |
 | `time_off_requests` | Leave | approved leave removes stylist for covered dates |
-| `appointments` | Reservations | unique reference; status enum; date/time; `payment_expires_at`; lifecycle timestamps |
-| `transactions` | Money per appointment | total, 20% deposit, balance, payment status, PayMongo IDs, paid_at |
+| `visits` | Customer booking groups | unique visit reference; customer |
+| `appointments` | Service sessions in visits | unique reference; visit; status; date/time; `payment_expires_at`; lifecycle timestamps |
+| `transactions` | Money per visit | visit; combined total, 20% deposit, balance, payment status, PayMongo IDs, paid_at |
 | `payment_attempts` | Checkout sessions | unique session ID, amount, status |
 | `payment_events` | Webhook log | unique `event_id` for idempotency |
 | `email_verifications` | OTP codes | hashed code, attempts, expiry, consumed_at, IP |
@@ -343,7 +345,7 @@ Retention: appointments, transactions, and audit logs are kept indefinitely for 
 ## 8. Out of Scope (Current Release)
 
 - Walk-ins, queue tickets, check-in.
-- Multiple services per visit, add-ons, packages.
+- Add-ons, packages, and nested service/sub-service catalogs.
 - Rescheduling; customers cancel and rebook.
 - Customer-selected stylist.
 - Automatic refunds and refund execution UI.

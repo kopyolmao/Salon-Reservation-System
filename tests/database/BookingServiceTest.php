@@ -115,6 +115,113 @@ final class BookingServiceTest extends CIUnitTestCase
         $this->assertSame([], (new BookingService())->availableStylists($this->serviceId, $this->date, '10:00'));
     }
 
+    public function testBlockedTimeRemovesStylistOnlyForThatWindow(): void
+    {
+        $now = date('Y-m-d H:i:s');
+
+        $this->db->table('stylist_blocks')->insert([
+            'stylist_id' => $this->stylistId,
+            'block_date' => $this->date,
+            'start_time' => '10:00:00',
+            'end_time' => '11:00:00',
+            'reason' => 'Training',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $service = new BookingService();
+
+        $this->assertSame([], $service->availableStylists($this->serviceId, $this->date, '10:30'));
+        $this->assertNotSame([], $service->availableStylists($this->serviceId, $this->date, '09:30'));
+        $this->assertNotSame([], $service->availableStylists($this->serviceId, $this->date, '11:00'));
+    }
+
+    public function testBookingInsideBlockedTimeIsRejected(): void
+    {
+        $now = date('Y-m-d H:i:s');
+
+        $this->db->table('stylist_blocks')->insert([
+            'stylist_id' => $this->stylistId,
+            'block_date' => $this->date,
+            'start_time' => '10:00:00',
+            'end_time' => '11:00:00',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $this->expectException(RuntimeException::class);
+        (new BookingService())->book($this->insertCustomer(), $this->serviceId, $this->stylistId, $this->date, '10:00');
+    }
+
+    public function testBlockOnlyAppliesToItsOwnDate(): void
+    {
+        $now = date('Y-m-d H:i:s');
+        $tomorrow = date('Y-m-d', strtotime($this->date . ' +1 day'));
+        $weekday = (int) date('w', strtotime($tomorrow));
+
+        $this->db->table('stylist_schedules')->insert([
+            'stylist_id' => $this->stylistId,
+            'day_of_week' => $weekday,
+            'start_time' => '09:00:00',
+            'end_time' => '12:00:00',
+            'is_working_day' => 1,
+        ]);
+
+        $this->db->table('stylist_blocks')->insert([
+            'stylist_id' => $this->stylistId,
+            'block_date' => $this->date,
+            'start_time' => '10:00:00',
+            'end_time' => '11:00:00',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $this->assertNotSame([], (new BookingService())->availableStylists($this->serviceId, $tomorrow, '10:30'));
+    }
+
+    public function testReplacementStylistsExcludeCurrentBusyStylist(): void
+    {
+        $appointmentId = $this->insertAppointment('10:00:00', '10:30:00');
+        $other = $this->insertStylist('Zoe', 'Stylist', 'zoe@example.test');
+        $this->insertAppointment('10:00:00', '10:30:00', 'confirmed', $other);
+
+        $alternatives = (new BookingService())->replacementStylists($appointmentId);
+
+        $this->assertSame([], $alternatives);
+    }
+
+    public function testReassignMovesAppointmentToFreeStylist(): void
+    {
+        $appointmentId = $this->insertAppointment('10:00:00', '10:30:00');
+        $other = $this->insertStylist('Zoe', 'Stylist', 'zoe@example.test');
+
+        (new BookingService())->reassign($appointmentId, $other);
+
+        $stylistId = (int) $this->db->table('appointments')->where('id', $appointmentId)->get()->getRowArray()['stylist_id'];
+
+        $this->assertSame($other, $stylistId);
+    }
+
+    public function testReassignToBusyStylistIsRejected(): void
+    {
+        $appointmentId = $this->insertAppointment('10:00:00', '10:30:00');
+        $other = $this->insertStylist('Zoe', 'Stylist', 'zoe@example.test');
+        $this->insertAppointment('10:00:00', '10:30:00', 'confirmed', $other);
+
+        $this->expectException(RuntimeException::class);
+        (new BookingService())->reassign($appointmentId, $other);
+    }
+
+    public function testReassignToUnqualifiedStylistIsRejected(): void
+    {
+        $appointmentId = $this->insertAppointment('10:00:00', '10:30:00');
+        $other = $this->insertStylist('Zoe', 'Stylist', 'zoe@example.test');
+        $this->db->table('stylist_skills')->where('stylist_id', $other)->delete();
+
+        $this->expectException(RuntimeException::class);
+        (new BookingService())->reassign($appointmentId, $other);
+    }
+
     public function testPendingTimeOffKeepsStylist(): void
     {
         $now = date('Y-m-d H:i:s');
@@ -155,6 +262,69 @@ final class BookingServiceTest extends CIUnitTestCase
         $this->assertSame($this->stylistId, $booking['appointment']['stylist_id']);
         $this->assertSame('10:07', $booking['appointment']['start_time']);
         $this->assertSame('10:37', $booking['appointment']['end_time']);
+    }
+
+    public function testVisitBooksMultipleServicesWithOneAggregateDeposit(): void
+    {
+        $now = date('Y-m-d H:i:s');
+        $this->db->table('services')->insert([
+            'name' => 'Manicure',
+            'slug' => 'manicure',
+            'description' => 'Nail care',
+            'duration_minutes' => 45,
+            'price' => 750.00,
+            'is_active' => 1,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        $secondServiceId = (int) $this->db->insertID();
+        $this->db->table('stylist_skills')->insert([
+            'stylist_id' => $this->stylistId,
+            'service_id' => $secondServiceId,
+        ]);
+
+        $visit = (new BookingService())->bookVisit($this->insertCustomer(), [
+            ['service_id' => $secondServiceId, 'appointment_date' => $this->date, 'time' => '09:30'],
+            ['service_id' => $this->serviceId, 'appointment_date' => $this->date, 'time' => '09:00'],
+        ]);
+
+        $this->assertCount(2, $visit['appointments']);
+        $this->assertSame('09:00', $visit['appointments'][0]['start_time']);
+        $this->assertSame('09:30', $visit['appointments'][1]['start_time']);
+        $this->assertSame($visit['appointments'][0]['id'], $visit['transaction']['appointment_id']);
+        $this->assertSame($visit['visit']['id'], $visit['transaction']['visit_id']);
+        $this->assertSame(1250.0, $visit['transaction']['total_amount']);
+        $this->assertSame(250.0, $visit['transaction']['deposit_amount']);
+        $this->assertSame(1000.0, $visit['transaction']['remaining_balance']);
+        $this->seeNumRecords(1, 'transactions', ['visit_id' => $visit['visit']['id']]);
+    }
+
+    public function testVisitRejectsOverlappingSessionsAndRollsBack(): void
+    {
+        $now = date('Y-m-d H:i:s');
+        $this->db->table('services')->insert([
+            'name' => 'Manicure',
+            'slug' => 'manicure',
+            'duration_minutes' => 45,
+            'price' => 750.00,
+            'is_active' => 1,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        $secondServiceId = (int) $this->db->insertID();
+
+        try {
+            (new BookingService())->bookVisit($this->insertCustomer(), [
+                ['service_id' => $this->serviceId, 'appointment_date' => $this->date, 'time' => '09:00'],
+                ['service_id' => $secondServiceId, 'appointment_date' => $this->date, 'time' => '09:15'],
+            ]);
+            $this->fail('Overlapping service sessions should not be reserved.');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString('sessions cannot overlap', $e->getMessage());
+        }
+
+        $this->assertSame(0, $this->db->table('visits')->countAllResults());
+        $this->assertSame(0, $this->db->table('appointments')->countAllResults());
     }
 
     public function testBookingRejectedWhenNoStylistFree(): void
@@ -243,6 +413,20 @@ final class BookingServiceTest extends CIUnitTestCase
         $this->assertFalse($dates[$far]['available']);
     }
 
+    public function testRescheduleCanSwitchToAnotherFreeStylist(): void
+    {
+        $appointmentId = $this->insertAppointment('10:00:00', '10:30:00');
+        $other = $this->insertStylist('Zoe', 'Stylist', 'zoe@example.test');
+        $customerId = (int) $this->db->table('appointments')->where('id', $appointmentId)->get()->getRowArray()['customer_id'];
+
+        (new BookingService())->reschedule($appointmentId, $customerId, $this->date, '11:00', $other);
+
+        $appointment = $this->db->table('appointments')->where('id', $appointmentId)->get()->getRowArray();
+
+        $this->assertSame($other, (int) $appointment['stylist_id']);
+        $this->assertSame('11:00:00', $appointment['start_time']);
+    }
+
     private function insertStylist(string $first, string $last, string $email): int
     {
         $now = date('Y-m-d H:i:s');
@@ -295,7 +479,7 @@ final class BookingServiceTest extends CIUnitTestCase
         return (int) $this->db->insertID();
     }
 
-    private function insertAppointment(string $start, string $end, string $status = 'confirmed'): void
+    private function insertAppointment(string $start, string $end, string $status = 'confirmed', ?int $stylistId = null): int
     {
         $now = date('Y-m-d H:i:s');
         $customerId = $this->insertCustomer();
@@ -303,7 +487,7 @@ final class BookingServiceTest extends CIUnitTestCase
         $this->db->table('appointments')->insert([
             'reference_number' => 'BK' . strtoupper(bin2hex(random_bytes(4))),
             'customer_id' => $customerId,
-            'stylist_id' => $this->stylistId,
+            'stylist_id' => $stylistId ?? $this->stylistId,
             'service_id' => $this->serviceId,
             'appointment_date' => $this->date,
             'start_time' => $start,
@@ -313,5 +497,7 @@ final class BookingServiceTest extends CIUnitTestCase
             'created_at' => $now,
             'updated_at' => $now,
         ]);
+
+        return (int) $this->db->insertID();
     }
 }

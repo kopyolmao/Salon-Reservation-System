@@ -8,6 +8,7 @@ use App\Services\PayMongoService;
 use App\Services\ReservationService;
 use CodeIgniter\Exceptions\PageNotFoundException;
 use RuntimeException;
+use Throwable;
 
 class PaymentController extends BaseController
 {
@@ -55,7 +56,12 @@ class PaymentController extends BaseController
 
         $db = db_connect();
 
+        // shortcut: the row lock spans the PayMongo call; queue this if volume grows.
+        $db->transBegin();
+
         try {
+            $db->query('SELECT id FROM transactions WHERE id = ? FOR UPDATE', [(int) $appointment['transaction_id']]);
+
             // Reuse an open checkout session instead of creating duplicates.
             $attempt = $db->table('payment_attempts')
                 ->where('transaction_id', (int) $appointment['transaction_id'])
@@ -68,6 +74,7 @@ class PaymentController extends BaseController
                 $result = $paymongo->verifySession($attempt['checkout_session_id']);
 
                 if ($result['paid']) {
+                    $db->transCommit();
                     $outcome = (new ReservationService())->markDepositPaid((int) $appointment['transaction_id'], $result);
 
                     return redirect()->to($paymentUrl)->with(
@@ -77,6 +84,8 @@ class PaymentController extends BaseController
                 }
 
                 if (! empty($attempt['checkout_url'])) {
+                    $db->transCommit();
+
                     return redirect()->to($attempt['checkout_url']);
                 }
             }
@@ -84,11 +93,9 @@ class PaymentController extends BaseController
             $session = $paymongo->createCheckoutSession($appointment, [
                 'id' => (int) $appointment['transaction_id'],
                 'deposit_amount' => $appointment['deposit_amount'],
-            ]);
+            ], $appointment['visit_sessions']);
 
             $now = date('Y-m-d H:i:s');
-
-            $db->transBegin();
 
             $db->table('payment_attempts')->insert([
                 'transaction_id' => (int) $appointment['transaction_id'],
@@ -115,6 +122,10 @@ class PaymentController extends BaseController
             $db->transRollback();
 
             return redirect()->to($paymentUrl)->with('error', $e->getMessage());
+        } catch (Throwable $e) {
+            $db->transRollback();
+
+            throw $e;
         }
     }
 
@@ -175,6 +186,10 @@ class PaymentController extends BaseController
         if (! $appointment) {
             throw PageNotFoundException::forPageNotFound();
         }
+
+        $appointment['visit_sessions'] = ! empty($appointment['visit_id'])
+            ? $this->bookings->visitSessions((int) $appointment['visit_id'], (int) session('user_id'))
+            : [];
 
         return $appointment;
     }

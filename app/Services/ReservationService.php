@@ -64,7 +64,7 @@ class ReservationService
 
         $candidates = $this->db->table('appointments')
             ->select('appointments.id, t.id AS transaction_id, t.payment_status, t.paymongo_checkout_session_id')
-            ->join('transactions t', 't.appointment_id = appointments.id', 'left')
+            ->join('transactions t', '(t.visit_id = appointments.visit_id OR t.appointment_id = appointments.id)', 'left')
             ->where('appointments.status', 'pending_payment')
             ->where('appointments.payment_expires_at <', date('Y-m-d H:i:s'))
             ->orderBy('appointments.payment_expires_at', 'ASC')
@@ -144,40 +144,42 @@ class ReservationService
             return 0;
         }
 
-        $completed = [];
-        $noShow = [];
-
-        foreach ($rows as $row) {
-            if ($row['status'] === 'in_progress') {
-                $completed[] = (int) $row['id'];
-            } else {
-                $noShow[] = (int) $row['id'];
-            }
-        }
-
-        if ($completed !== []) {
-            $this->db->table('appointments')
-                ->whereIn('id', $completed)
-                ->update(['status' => 'completed', 'completed_at' => $now, 'updated_at' => $now]);
-        }
-
-        if ($noShow !== []) {
-            $this->db->table('appointments')
-                ->whereIn('id', $noShow)
-                ->update(['status' => 'no_show', 'updated_at' => $now]);
-        }
-
+        $closed = 0;
         $audit = new AuditService();
 
         foreach ($rows as $row) {
-            $audit->record('appointment.status_changed', null, 'appointment', (int) $row['id'], [
+            $id = (int) $row['id'];
+
+            if ($row['status'] === 'in_progress') {
+                $this->db->query(
+                    'UPDATE appointments SET status = ?, completed_at = TIMESTAMP(appointment_date, end_time), updated_at = ?
+                     WHERE id = ? AND status = ?',
+                    ['completed', $now, $id, 'in_progress']
+                );
+                $affected = $this->db->affectedRows();
+                $to = 'completed';
+            } else {
+                $this->db->query(
+                    'UPDATE appointments SET status = ?, updated_at = ? WHERE id = ? AND status = ?',
+                    ['no_show', $now, $id, 'confirmed']
+                );
+                $affected = $this->db->affectedRows();
+                $to = 'no_show';
+            }
+
+            if ($affected === 0) {
+                continue;
+            }
+
+            $closed++;
+            $audit->record('appointment.status_changed', null, 'appointment', $id, [
                 'from' => $row['status'],
-                'to' => $row['status'] === 'in_progress' ? 'completed' : 'no_show',
+                'to' => $to,
                 'automatic' => true,
             ]);
         }
 
-        return count($rows);
+        return $closed;
     }
 
     /**
@@ -228,22 +230,33 @@ class ReservationService
             $now = date('Y-m-d H:i:s');
             $status = 'deposit_paid';
             $outcome = 'recorded';
+            $appointments = ! empty($transaction['visit_id'])
+                ? $this->db->query('SELECT * FROM appointments WHERE visit_id = ? ORDER BY appointment_date, start_time FOR UPDATE', [(int) $transaction['visit_id']])->getResultArray()
+                : [$appointment];
+            $allPending = $appointments !== [] && count(array_filter(
+                $appointments,
+                static fn (array $row): bool => $row['status'] === 'pending_payment'
+            )) === count($appointments);
+            $allExpired = $appointments !== [] && count(array_filter(
+                $appointments,
+                static fn (array $row): bool => $row['status'] === 'expired'
+            )) === count($appointments);
+            $allFuture = count(array_filter(
+                $appointments,
+                static fn (array $row): bool => strtotime($row['appointment_date'] . ' ' . $row['start_time']) > time()
+            )) === count($appointments);
+            $allSlotsFree = count(array_filter($appointments, fn (array $row): bool => $this->slotIsFree($row))) === count($appointments);
             $appointmentUpdate = [];
 
-            if ($appointment['status'] === 'pending_payment') {
+            if ($allPending && $allFuture) {
                 $outcome = 'confirmed';
                 $appointmentUpdate = ['status' => 'confirmed', 'confirmed_at' => $now, 'payment_expires_at' => null];
-            } elseif ($appointment['status'] === 'expired') {
-                if ($this->slotIsFree($appointment)) {
-                    $outcome = 'reconfirmed';
-                    $appointmentUpdate = ['status' => 'confirmed', 'confirmed_at' => $now];
-                } else {
-                    // The slot was reassigned. Keep the money visible and let
-                    // staff refund or reschedule; never silently confirm.
-                    $outcome = 'refund_pending';
-                    $status = 'refund_pending';
-                }
-            } elseif ($appointment['status'] === 'cancelled') {
+            } elseif ($allExpired && $allFuture && $allSlotsFree) {
+                $outcome = 'reconfirmed';
+                $appointmentUpdate = ['status' => 'confirmed', 'confirmed_at' => $now, 'payment_expires_at' => null];
+            } elseif (array_filter($appointments, static fn (array $row): bool => in_array($row['status'], ['pending_payment', 'expired', 'cancelled'], true)) !== []) {
+                // A visit is one deposit hold: never confirm just the sessions
+                // whose times happen to remain available after a late payment.
                 $outcome = 'refund_pending';
                 $status = 'refund_pending';
             }
@@ -260,7 +273,7 @@ class ReservationService
 
             if ($appointmentUpdate !== []) {
                 $this->db->table('appointments')
-                    ->where('id', (int) $appointment['id'])
+                    ->where(! empty($transaction['visit_id']) ? 'visit_id' : 'id', ! empty($transaction['visit_id']) ? (int) $transaction['visit_id'] : (int) $appointment['id'])
                     ->update($appointmentUpdate + ['updated_at' => $now]);
             }
 
@@ -310,20 +323,48 @@ class ReservationService
                 throw new RuntimeException('This reservation can no longer be cancelled.');
             }
 
-            if ($appointment['appointment_date'] < date('Y-m-d')) {
-                throw new RuntimeException('Past reservations cannot be cancelled.');
+            if (strtotime($appointment['appointment_date'] . ' ' . $appointment['start_time']) <= time()) {
+                throw new RuntimeException('A reservation can only be cancelled before its start time.');
             }
 
             $now = date('Y-m-d H:i:s');
 
-            $this->db->table('appointments')
-                ->where('id', $appointmentId)
+            $groupAppointments = ! empty($appointment['visit_id'])
+                ? $this->db->query('SELECT * FROM appointments WHERE visit_id = ? FOR UPDATE', [(int) $appointment['visit_id']])->getResultArray()
+                : [$appointment];
+
+            foreach ($groupAppointments as $session) {
+                if (! in_array($session['status'], ['pending_payment', 'confirmed'], true)
+                    || strtotime($session['appointment_date'] . ' ' . $session['start_time']) <= time()) {
+                    throw new RuntimeException('This visit can no longer be cancelled.');
+                }
+            }
+
+            $target = $this->db->table('appointments')
+                ->where(! empty($appointment['visit_id']) ? 'visit_id' : 'id', ! empty($appointment['visit_id']) ? (int) $appointment['visit_id'] : $appointmentId);
+            $target
                 ->update(['status' => 'cancelled', 'cancelled_at' => $now, 'updated_at' => $now]);
 
-            $this->db->table('transactions')
-                ->where('appointment_id', $appointmentId)
+            $transactionQuery = $this->db->table('transactions');
+
+            if (! empty($appointment['visit_id'])) {
+                $transactionQuery->where('visit_id', (int) $appointment['visit_id']);
+            } else {
+                $transactionQuery->where('appointment_id', $appointmentId);
+            }
+
+            $transactionQuery
                 ->whereIn('payment_status', self::PAID_STATUSES)
                 ->update(['payment_status' => 'refund_pending', 'updated_at' => $now]);
+
+            $transaction = $this->transactionForAppointment($appointment);
+
+            if ($transaction) {
+                $this->db->table('payment_attempts')
+                    ->where('transaction_id', (int) $transaction['id'])
+                    ->where('status', 'created')
+                    ->update(['status' => 'expired', 'updated_at' => $now]);
+            }
 
             $this->db->transCommit();
 
@@ -374,10 +415,40 @@ class ReservationService
             $this->db->table('appointments')->where('id', $appointmentId)->update($update);
 
             if ($to === 'cancelled') {
-                $this->db->table('transactions')
-                    ->where('appointment_id', $appointmentId)
+                $groupAppointments = ! empty($appointment['visit_id'])
+                    ? $this->db->query('SELECT * FROM appointments WHERE visit_id = ? FOR UPDATE', [(int) $appointment['visit_id']])->getResultArray()
+                    : [$appointment];
+
+                foreach ($groupAppointments as $session) {
+                    if (! in_array($session['status'], ['pending_payment', 'confirmed'], true)) {
+                        throw new RuntimeException('This visit can no longer be cancelled.');
+                    }
+                }
+
+                $this->db->table('appointments')
+                    ->where(! empty($appointment['visit_id']) ? 'visit_id' : 'id', ! empty($appointment['visit_id']) ? (int) $appointment['visit_id'] : $appointmentId)
+                    ->update(['status' => 'cancelled', 'cancelled_at' => $now, 'updated_at' => $now]);
+
+                $transactionQuery = $this->db->table('transactions');
+
+                if (! empty($appointment['visit_id'])) {
+                    $transactionQuery->where('visit_id', (int) $appointment['visit_id']);
+                } else {
+                    $transactionQuery->where('appointment_id', $appointmentId);
+                }
+
+                $transactionQuery
                     ->whereIn('payment_status', self::PAID_STATUSES)
                     ->update(['payment_status' => 'refund_pending', 'updated_at' => $now]);
+
+                $transaction = $this->transactionForAppointment($appointment);
+
+                if ($transaction) {
+                    $this->db->table('payment_attempts')
+                        ->where('transaction_id', (int) $transaction['id'])
+                        ->where('status', 'created')
+                        ->update(['status' => 'expired', 'updated_at' => $now]);
+                }
             }
 
             $this->db->transCommit();
@@ -393,6 +464,130 @@ class ReservationService
 
             throw $e;
         }
+    }
+
+    /**
+     * Submit a captured deposit to PayMongo for refund and close the payment.
+     */
+    public function refund(int $transactionId, ?int $actorId = null): void
+    {
+        $this->db->transBegin();
+
+        try {
+            $transaction = $this->db->query(
+                'SELECT * FROM transactions WHERE id = ? FOR UPDATE',
+                [$transactionId]
+            )->getRowArray();
+
+            if (! $transaction) {
+                throw new RuntimeException('Transaction not found.');
+            }
+
+            if ($transaction['payment_status'] !== 'refund_pending') {
+                throw new RuntimeException('This payment is not awaiting a refund.');
+            }
+
+            if (empty($transaction['paymongo_payment_id']) || ! empty($transaction['paymongo_refund_id'])) {
+                throw new RuntimeException('This payment cannot be refunded automatically.');
+            }
+
+            // shortcut: the row lock spans the PayMongo call; queue this if volume grows.
+            $result = (new PayMongoService())->refundPayment(
+                (string) $transaction['paymongo_payment_id'],
+                (int) round((float) $transaction['deposit_amount'] * 100),
+                'LUMÉ reservation ' . (string) $transaction['appointment_id']
+            );
+
+            $this->db->table('transactions')
+                ->where('id', $transactionId)
+                ->update([
+                    'payment_status' => 'refunded',
+                    'paymongo_refund_id' => $result['id'],
+                    'updated_at' => date('Y-m-d H:i:s'),
+                ]);
+
+            $this->db->transCommit();
+        } catch (Throwable $e) {
+            $this->db->transRollback();
+
+            throw $e;
+        }
+
+        (new AuditService())->record('payment.refunded', $actorId, 'transaction', $transactionId, [
+            'refund_id' => $result['id'],
+            'status' => $result['status'],
+        ]);
+    }
+
+    /**
+     * Record the in-studio balance payment. Only staff call this, after the
+     * customer has been checked in.
+     */
+    public function collectBalance(int $transactionId, string $method, ?int $actorId = null): void
+    {
+        if (! in_array($method, ['cash', 'card', 'gcash', 'bank_transfer'], true)) {
+            throw new RuntimeException('Choose how the balance was paid.');
+        }
+
+        $this->db->transBegin();
+
+        try {
+            $transaction = $this->db->query(
+                'SELECT t.* FROM transactions t WHERE t.id = ? FOR UPDATE',
+                [$transactionId]
+            )->getRowArray();
+
+            if (! $transaction) {
+                throw new RuntimeException('Transaction not found.');
+            }
+
+            if ($transaction['payment_status'] === 'fully_paid') {
+                throw new RuntimeException('This balance is already settled.');
+            }
+
+            if ($transaction['payment_status'] !== 'deposit_paid') {
+                throw new RuntimeException('A deposit must be paid before collecting the balance.');
+            }
+
+            $sessions = ! empty($transaction['visit_id'])
+                ? $this->db->query('SELECT status FROM appointments WHERE visit_id = ? FOR UPDATE', [(int) $transaction['visit_id']])->getResultArray()
+                : $this->db->query('SELECT status FROM appointments WHERE id = ? FOR UPDATE', [(int) $transaction['appointment_id']])->getResultArray();
+
+            if ($sessions === [] || count(array_filter(
+                $sessions,
+                static fn (array $session): bool => in_array($session['status'], ['in_progress', 'completed'], true)
+            )) !== count($sessions)) {
+                throw new RuntimeException('Collect the visit balance after every service session has started.');
+            }
+
+            if ((float) $transaction['remaining_balance'] <= 0) {
+                throw new RuntimeException('There is no balance left to collect.');
+            }
+
+            $now = date('Y-m-d H:i:s');
+
+            $this->db->table('transactions')
+                ->where('id', $transactionId)
+                ->update([
+                    'payment_status' => 'fully_paid',
+                    'remaining_balance' => 0,
+                    'balance_paid_at' => $now,
+                    'balance_method' => $method,
+                    'balance_collected_by' => $actorId,
+                    'updated_at' => $now,
+                ]);
+
+            $this->db->transCommit();
+        } catch (Throwable $e) {
+            $this->db->transRollback();
+
+            throw $e;
+        }
+
+        (new AuditService())->record('payment.balance_collected', $actorId, 'transaction', $transactionId, [
+            'amount' => (float) $transaction['remaining_balance'],
+            'method' => $method,
+        ]);
     }
 
     /**
@@ -419,10 +614,7 @@ class ReservationService
                 return false;
             }
 
-            $transaction = $this->db->query(
-                'SELECT * FROM transactions WHERE appointment_id = ? ORDER BY id DESC LIMIT 1 FOR UPDATE',
-                [$appointmentId]
-            )->getRowArray();
+            $transaction = $this->transactionForAppointment($appointment, true);
 
             if ($transaction && in_array($transaction['payment_status'], self::PAID_STATUSES, true)) {
                 // A paid row must never be expired, even if the deadline passed.
@@ -433,8 +625,9 @@ class ReservationService
 
             $now = date('Y-m-d H:i:s');
 
-            $this->db->table('appointments')
-                ->where('id', $appointmentId)
+            $appointmentQuery = $this->db->table('appointments')
+                ->where(! empty($appointment['visit_id']) ? 'visit_id' : 'id', ! empty($appointment['visit_id']) ? (int) $appointment['visit_id'] : $appointmentId);
+            $appointmentQuery
                 ->update(['status' => 'expired', 'expired_at' => $now, 'updated_at' => $now]);
 
             if ($transaction) {
@@ -519,5 +712,20 @@ class ReservationService
         )->getRowArray();
 
         return $conflict === null;
+    }
+
+    /**
+     * @param array<string, mixed> $appointment
+     * @return array<string, mixed>|null
+     */
+    private function transactionForAppointment(array $appointment, bool $forUpdate = false): ?array
+    {
+        $sql = ! empty($appointment['visit_id'])
+            ? 'SELECT * FROM transactions WHERE visit_id = ? ORDER BY id DESC LIMIT 1' . ($forUpdate ? ' FOR UPDATE' : '')
+            : 'SELECT * FROM transactions WHERE appointment_id = ? ORDER BY id DESC LIMIT 1' . ($forUpdate ? ' FOR UPDATE' : '');
+        $id = ! empty($appointment['visit_id']) ? (int) $appointment['visit_id'] : (int) $appointment['id'];
+        $row = $this->db->query($sql, [$id])->getRowArray();
+
+        return $row ?: null;
     }
 }
