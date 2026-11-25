@@ -7,7 +7,6 @@
         <h1>My details</h1>
         <p>Keep your contact information current so the salon can reach you about your visit.</p>
     </div>
-    <a class="secondary-btn" href="<?= site_url('dashboard') ?>"><?= icon('arrow-left') ?> Dashboard</a>
 </div>
 
 <?php if (session('email_verified') === false): ?>

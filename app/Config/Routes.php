@@ -54,6 +54,7 @@ $routes->post('book/cart/add', 'Customer\BookingController::addToCart');
 $routes->post('book/cart/remove', 'Customer\BookingController::removeFromCart');
 $routes->get('book', 'Customer\BookingController::index', ['filter' => ['auth', 'role:customer', 'verified']]);
 $routes->get('book/visit', 'Customer\BookingController::visit', ['filter' => ['auth', 'role:customer', 'verified']]);
+$routes->get('book/visit/availability', 'Customer\BookingController::visitAvailability', ['filter' => ['auth', 'role:customer', 'verified']]);
 $routes->post('book/visit', 'Customer\BookingController::createVisit', ['filter' => ['auth', 'role:customer', 'verified']]);
 $routes->get('book/confirmation/(:num)', 'Customer\BookingController::confirmation/$1', ['filter' => ['auth', 'role:customer', 'verified']]);
 $routes->get('book/(:num)/times', 'Customer\BookingController::times/$1', ['filter' => ['auth', 'role:customer', 'verified']]);

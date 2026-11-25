@@ -200,7 +200,7 @@ class BookingService
      *
      * @return list<array{time: string, label: string, available: bool, stylists: list<array{stylist_id: int, stylist_name: string}>}>
      */
-    public function timeOptions(int $serviceId, string $date, ?int $stylistId = null, ?int $excludeAppointmentId = null): array
+    public function timeOptions(int $serviceId, string $date, ?int $stylistId = null, ?int $excludeAppointmentId = null, int $extraMinutes = 0): array
     {
         $service = $this->serviceForBooking($serviceId, $date);
 
@@ -216,7 +216,7 @@ class BookingService
 
         $appointments = $this->getActiveAppointments(array_column($stylists, 'stylist_id'), $date, $excludeAppointmentId);
         $blocks = $this->getBlocksForDate(array_column($stylists, 'stylist_id'), $date);
-        $duration = (int) $service['duration_minutes'];
+        $duration = (int) $service['duration_minutes'] + max(0, $extraMinutes);
         $open = min(array_map(fn (array $stylist): int => $this->toMinutes($stylist['start_time']), $stylists));
         $close = max(array_map(fn (array $stylist): int => $this->toMinutes($stylist['end_time']), $stylists));
         $from = (int) (ceil($open / self::SLOT_MINUTES) * self::SLOT_MINUTES);
@@ -240,6 +240,72 @@ class BookingService
         }
 
         return $options;
+    }
+
+    /**
+     * Stylists and open start times for one visit session, including add-on minutes.
+     *
+     * @param list<int|string> $addonIds
+     *
+     * @return array{stylists: list<array{stylist_id: int, stylist_name: string}>, times: list<array{time: string, label: string}>}
+     */
+    public function visitAvailability(int $serviceId, string $date, ?int $stylistId, array $addonIds): array
+    {
+        if ($this->serviceForBooking($serviceId, $date) === null) {
+            return ['stylists' => [], 'times' => []];
+        }
+
+        $stylists = [];
+
+        foreach ($this->getCandidateStylists($serviceId, $date) as $candidate) {
+            $stylists[] = [
+                'stylist_id' => (int) $candidate['stylist_id'],
+                'stylist_name' => $candidate['first_name'] . ' ' . $candidate['last_name'],
+            ];
+        }
+
+        $times = [];
+
+        $options = $this->timeOptions(
+            $serviceId,
+            $date,
+            $stylistId,
+            null,
+            $this->addonMinutes($serviceId, $addonIds)
+        );
+
+        foreach ($options as $option) {
+            if ($option['available']) {
+                $times[] = ['time' => $option['time'], 'label' => $option['label']];
+            }
+        }
+
+        return ['stylists' => $stylists, 'times' => $times];
+    }
+
+    /**
+     * @param list<int|string> $addonIds
+     */
+    private function addonMinutes(int $serviceId, array $addonIds): int
+    {
+        $ids = array_values(array_unique(array_filter(
+            array_map('intval', $addonIds),
+            static fn (int $id): bool => $id > 0
+        )));
+
+        if ($ids === []) {
+            return 0;
+        }
+
+        $rows = $this->db->table('service_addons')
+            ->select('duration_minutes')
+            ->where('service_id', $serviceId)
+            ->where('is_active', 1)
+            ->whereIn('id', $ids)
+            ->get()
+            ->getResultArray();
+
+        return array_sum(array_map(static fn (array $row): int => (int) $row['duration_minutes'], $rows));
     }
 
     /**
@@ -591,7 +657,11 @@ class BookingService
                 );
 
                 if ($candidates === []) {
-                    throw new RuntimeException('No qualified stylist is available for ' . $service['name'] . ' on that date.');
+                    throw new RuntimeException(
+                        $requestedStylist > 0
+                            ? 'The selected stylist is not available for ' . $service['name'] . ' on that date.'
+                            : 'No qualified stylist is available for ' . $service['name'] . ' on that date.'
+                    );
                 }
 
                 $assigned = null;

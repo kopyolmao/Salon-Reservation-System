@@ -508,6 +508,99 @@ final class BookingServiceTest extends CIUnitTestCase
         $this->assertSame('11:00:00', $appointment['start_time']);
     }
 
+    public function testVisitAvailabilityListsStylistsAndOpenTimes(): void
+    {
+        $availability = (new BookingService())->visitAvailability($this->serviceId, $this->date, null, []);
+
+        $this->assertSame([$this->stylistId], array_column($availability['stylists'], 'stylist_id'));
+        $this->assertSame('Jane Stylist', $availability['stylists'][0]['stylist_name']);
+
+        $times = array_column($availability['times'], 'time');
+        $this->assertSame('09:00', $times[0]);
+        $this->assertSame('11:30', end($times));
+    }
+
+    public function testVisitAvailabilityUsesAddonDuration(): void
+    {
+        $addonId = $this->insertAddon($this->serviceId, 60);
+
+        $availability = (new BookingService())->visitAvailability($this->serviceId, $this->date, null, [$addonId]);
+        $times = array_column($availability['times'], 'time');
+
+        $this->assertSame('10:30', end($times));
+        $this->assertNotContains('11:00', $times);
+    }
+
+    public function testVisitAvailabilityExcludesConflictingTimes(): void
+    {
+        $this->insertAppointment('10:00:00', '11:00:00');
+
+        $times = array_column(
+            (new BookingService())->visitAvailability($this->serviceId, $this->date, null, [])['times'],
+            'time'
+        );
+
+        $this->assertContains('09:30', $times);
+        $this->assertNotContains('10:00', $times);
+        $this->assertNotContains('10:30', $times);
+    }
+
+    public function testVisitAvailabilityFiltersByChosenStylist(): void
+    {
+        $other = $this->insertStylist('Zoe', 'Stylist', 'zoe@example.test');
+        $this->insertAppointment('09:00:00', '10:00:00');
+
+        $janeTimes = array_column(
+            (new BookingService())->visitAvailability($this->serviceId, $this->date, $this->stylistId, [])['times'],
+            'time'
+        );
+        $zoeTimes = array_column(
+            (new BookingService())->visitAvailability($this->serviceId, $this->date, $other, [])['times'],
+            'time'
+        );
+
+        $this->assertNotContains('09:00', $janeTimes);
+        $this->assertContains('09:00', $zoeTimes);
+    }
+
+    public function testVisitUsesChosenStylistForSession(): void
+    {
+        $other = $this->insertStylist('Zoe', 'Stylist', 'zoe@example.test');
+
+        $visit = (new BookingService())->bookVisit($this->insertCustomer(), [
+            [
+                'service_id' => $this->serviceId,
+                'appointment_date' => $this->date,
+                'time' => '09:00',
+                'stylist_id' => $other,
+            ],
+        ]);
+
+        $this->assertSame($other, (int) $visit['appointments'][0]['stylist_id']);
+    }
+
+    public function testVisitRejectsUnavailableChosenStylist(): void
+    {
+        $customerId = $this->insertCustomer();
+
+        try {
+            (new BookingService())->bookVisit($customerId, [
+                [
+                    'service_id' => $this->serviceId,
+                    'appointment_date' => $this->date,
+                    'time' => '09:00',
+                    'stylist_id' => $customerId,
+                ],
+            ]);
+            $this->fail('A stylist who does not offer the service should be rejected.');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString('selected stylist', $e->getMessage());
+        }
+
+        $this->assertSame(0, $this->db->table('visits')->countAllResults());
+        $this->assertSame(0, $this->db->table('appointments')->countAllResults());
+    }
+
     private function insertAddon(int $serviceId, int $minutes, float $price = 300.00): int
     {
         $now = date('Y-m-d H:i:s');

@@ -44,6 +44,23 @@ final class VerifiedBookingAccessTest extends CIUnitTestCase
         $result->assertStatus(200);
     }
 
+    public function testVisitAvailabilityEndpointReturnsEmptyWithoutRosteredStylists(): void
+    {
+        $userId = $this->insertUser(date('Y-m-d H:i:s'));
+        $serviceId = $this->insertService();
+        $date = date('Y-m-d', strtotime('+1 day'));
+
+        $session = array_merge($this->sessionFor($userId), ['booking_cart_service_ids' => [$serviceId]]);
+        $result = $this->withSession($session)
+            ->get('book/visit/availability?service_id=' . $serviceId . '&date=' . $date);
+
+        $result->assertStatus(200);
+        $payload = json_decode($result->response()->getBody(), true);
+
+        $this->assertSame([], $payload['stylists']);
+        $this->assertSame([], $payload['times']);
+    }
+
     public function testVisitPlannerListsServiceAddons(): void
     {
         $userId = $this->insertUser(date('Y-m-d H:i:s'));
@@ -66,6 +83,13 @@ final class VerifiedBookingAccessTest extends CIUnitTestCase
         $result->assertStatus(200);
         $result->assertSee('Hair gloss');
         $result->assertSee('sessions[0][addon_ids][]');
+        $result->assertSee('Any available');
+        $result->assertSee('sessions[0][stylist_id]');
+        $result->assertSee('book/visit/availability');
+
+        $body = $result->response()->getBody();
+        $this->assertStringContainsString('data-summary-stylist', $body);
+        $this->assertStringContainsString('data-summary-window', $body);
     }
 
     public function testGuestCanSelectAnActiveServiceFromLogin(): void
@@ -249,7 +273,15 @@ final class VerifiedBookingAccessTest extends CIUnitTestCase
 
         $body = $result->response()->getBody();
         $this->assertStringContainsString('class="service-addons-popover"', $body);
+        $this->assertMatchesRegularExpression('/name="addon_ids\[\]"[^>]*disabled/', $body);
+        $this->assertStringContainsString('Add this service first.', $body);
+        $this->assertStringNotContainsString('data-addons-hint hidden', $body);
         $this->assertStringContainsString('popover="manual"', $body);
+        $this->assertStringContainsString('data-cart-status hidden', $body);
+        $this->assertStringContainsString('class="cart-status"', $body);
+        $this->assertStringContainsString('class="booking-cart-layout"', $body);
+        $this->assertStringContainsString('class="booking-cart-aside"', $body);
+        $this->assertStringContainsString('ORDER SUMMARY', $body);
         $this->assertStringContainsString('aria-expanded="false"', $body);
         $this->assertStringNotContainsString('data-open-on-load', $body);
         $this->assertStringNotContainsString('checked', $body);
@@ -313,7 +345,8 @@ final class VerifiedBookingAccessTest extends CIUnitTestCase
         $payload = json_decode($result->response()->getBody(), true);
 
         $this->assertSame([$serviceId], $payload['cartIds']);
-        $this->assertStringContainsString('₱300.00 add-ons', $payload['summaryHtml']);
+        $this->assertStringContainsString('<span>Add-ons</span>', $payload['summaryHtml']);
+        $this->assertStringContainsString('<strong>₱300.00</strong>', $payload['summaryHtml']);
         $this->assertSame([$serviceId => [$addonId]], session('booking_cart_addons'));
 
         $session = array_merge($this->sessionFor($userId), [
@@ -327,10 +360,16 @@ final class VerifiedBookingAccessTest extends CIUnitTestCase
         $this->assertStringContainsString('checked', $body);
         $this->assertStringContainsString('data-cart-form', $body);
         $this->assertStringContainsString('data-in-cart="1"', $body);
+        $this->assertMatchesRegularExpression('/<span class="service-in-cart" data-cart-in-cart\s*>\s*In your visit/', $body);
         $this->assertStringContainsString('<noscript>', $body);
         $this->assertStringContainsString('Save add-ons', $body);
         $this->assertStringContainsString('service-addons-popover', $body);
         $this->assertStringContainsString('services-grid', $body);
+        $this->assertGreaterThan(0, substr_count($body, 'data-addons-hint hidden'));
+        $this->assertGreaterThan(
+            substr_count($body, 'data-addons-hint hidden'),
+            substr_count($body, 'data-addons-hint')
+        );
 
         service('superglobals')->setCookie('csrf_cookie_name', $payload['csrfHash']);
         Services::resetSingle('security');
@@ -346,6 +385,14 @@ final class VerifiedBookingAccessTest extends CIUnitTestCase
         $this->assertSame([], session('booking_cart_service_ids'));
         $this->assertSame([], session('booking_cart_addons'));
         $this->assertStringNotContainsString('add-ons', json_decode($remove->response()->getBody(), true)['summaryHtml']);
+
+        $removedSession = array_merge($this->sessionFor($userId), [
+            'booking_cart_service_ids' => session('booking_cart_service_ids'),
+            'booking_cart_addons' => session('booking_cart_addons'),
+        ]);
+        $removedBody = $this->withSession($removedSession)->get('book')->response()->getBody();
+        $this->assertStringNotContainsString('data-addons-hint hidden', $removedBody);
+        $this->assertMatchesRegularExpression('/name="addon_ids\[\]"[^>]*disabled/', $removedBody);
     }
 
     public function testBookingMenuKeepsUnaddedAddonSelectionAsDraft(): void
@@ -362,6 +409,7 @@ final class VerifiedBookingAccessTest extends CIUnitTestCase
         $body = $result->response()->getBody();
         $this->assertStringContainsString('data-in-cart="0"', $body);
         $this->assertStringContainsString('name="addon_ids[]"', $body);
+        $this->assertMatchesRegularExpression('/data-cart-in-cart\s+hidden/', $body);
         $this->assertStringNotContainsString('<noscript>', $body);
         $this->assertStringNotContainsString('checked', $body);
     }

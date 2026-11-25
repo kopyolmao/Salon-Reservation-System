@@ -3,6 +3,7 @@
 <?= $this->section('content') ?>
 <?php
 $oldSessions = old('sessions') ?? [];
+$sessionInfo = [];
 $deposit = round((float) $total * 0.2, 2);
 $balance = round((float) $total - $deposit, 2);
 ?>
@@ -31,10 +32,39 @@ $balance = round((float) $total - $deposit, 2);
                 $oldSession = $oldSessions[$index] ?? [];
                 $date = (string) ($oldSession['appointment_date'] ?? '');
                 $time = (string) ($oldSession['time'] ?? '');
+                $oldStylistId = (int) ($oldSession['stylist_id'] ?? 0);
+                $addons = $addonsByService[(int) $service['id']] ?? [];
+                $chosenAddonIds = isset($oldSession['addon_ids'])
+                    ? array_map('intval', (array) $oldSession['addon_ids'])
+                    : array_map('intval', (array) ($cartAddons[(int) $service['id']] ?? []));
+                $duration = (int) $service['duration_minutes'];
+
+                foreach ($addons as $addon) {
+                    if (in_array((int) $addon['id'], $chosenAddonIds, true)) {
+                        $duration += (int) $addon['duration_minutes'];
+                    }
+                }
+
+                $window = 'No date selected';
+
+                if ($date !== '') {
+                    $window = date('M j', strtotime($date));
+                    $window .= $time !== ''
+                        ? ' · ' . date('g:i A', strtotime($time)) . ' – ' . date('g:i A', strtotime($time) + $duration * 60)
+                        : ' · No time selected';
+                }
+
+                $sessionInfo[$index] = [
+                    'duration' => $duration,
+                    'stylist' => $oldStylistId > 0 ? ($stylistNames[$oldStylistId] ?? 'Preferred stylist') : 'Any available',
+                    'window' => $window,
+                ];
                 ?>
                 <article
                     class="panel visit-session-card"
                     data-session-index="<?= $index ?>"
+                    data-service-id="<?= esc($service['id']) ?>"
+                    data-availability-url="<?= site_url('book/visit/availability') ?>"
                     data-base-price="<?= esc((string) (float) $service['price']) ?>"
                     data-base-duration="<?= esc((string) (int) $service['duration_minutes']) ?>"
                 >
@@ -44,13 +74,7 @@ $balance = round((float) $total - $deposit, 2);
                         <p><?= esc($service['duration_minutes']) ?> min · ₱<?= esc(number_format((float) $service['price'], 2)) ?></p>
                     </div>
                     <input type="hidden" name="sessions[<?= $index ?>][service_id]" value="<?= esc($service['id']) ?>">
-                    <?php $addons = $addonsByService[(int) $service['id']] ?? []; ?>
                     <?php if ($addons !== []): ?>
-                        <?php
-                        $chosenAddons = isset($oldSession['addon_ids'])
-                            ? array_map('intval', (array) $oldSession['addon_ids'])
-                            : array_map('intval', (array) ($cartAddons[(int) $service['id']] ?? []));
-                        ?>
                         <fieldset class="visit-addons">
                             <legend>Add-ons <small>optional</small></legend>
                             <div class="check-grid">
@@ -62,7 +86,7 @@ $balance = round((float) $total - $deposit, 2);
                                             value="<?= esc($addon['id']) ?>"
                                             data-price="<?= esc((string) (float) $addon['price']) ?>"
                                             data-duration="<?= esc((string) (int) $addon['duration_minutes']) ?>"
-                                            <?= in_array((int) $addon['id'], $chosenAddons, true) ? 'checked' : '' ?>
+                                            <?= in_array((int) $addon['id'], $chosenAddonIds, true) ? 'checked' : '' ?>
                                         >
                                         <span><?= esc($addon['name']) ?> <small>+₱<?= esc(number_format((float) $addon['price'], 2)) ?> · +<?= esc($addon['duration_minutes']) ?> min</small></span>
                                     </label>
@@ -81,8 +105,19 @@ $balance = round((float) $total - $deposit, 2);
                                 min="<?= esc($today) ?>"
                                 max="<?= esc($lastDate) ?>"
                                 value="<?= esc($date) ?>"
+                                data-session-date
                                 required
                             >
+                        </div>
+                        <div class="auth-field">
+                            <label for="session-stylist-<?= $index ?>">Stylist</label>
+                            <select class="auth-input" id="session-stylist-<?= $index ?>" name="sessions[<?= $index ?>][stylist_id]" data-session-stylist>
+                                <option value="0">Any available</option>
+                                <?php if ($oldStylistId > 0): ?>
+                                    <option value="<?= esc($oldStylistId) ?>" selected><?= esc($stylistNames[$oldStylistId] ?? 'Preferred stylist') ?></option>
+                                <?php endif ?>
+                            </select>
+                            <p class="auth-hint">Any available lets the studio assign the first free stylist.</p>
                         </div>
                         <div class="auth-field">
                             <label for="session-time-<?= $index ?>">Start time</label>
@@ -95,9 +130,12 @@ $balance = round((float) $total - $deposit, 2);
                                 max="20:00"
                                 step="900"
                                 value="<?= esc($time) ?>"
+                                list="session-times-<?= $index ?>"
+                                data-session-time
                                 required
                             >
-                            <p class="auth-hint">15-minute increments · subject to stylist availability</p>
+                            <datalist id="session-times-<?= $index ?>" data-session-times></datalist>
+                            <p class="auth-hint" data-session-hint>Choose a date to see available start times.</p>
                         </div>
                     </div>
                 </article>
@@ -112,7 +150,11 @@ $balance = round((float) $total - $deposit, 2);
             <ul class="visit-summary-list">
                 <?php foreach ($services as $index => $service): ?>
                     <li data-summary-index="<?= $index ?>">
-                        <span><?= esc($service['name']) ?><small><span data-summary-duration><?= esc($service['duration_minutes']) ?></span> min</small></span>
+                        <span><?= esc($service['name']) ?><small><span data-summary-duration><?= esc($sessionInfo[$index]['duration']) ?></span> min</small></span>
+                        <p class="visit-summary-meta">
+                            <span data-summary-stylist><?= esc($sessionInfo[$index]['stylist']) ?></span>
+                            <span data-summary-window><?= esc($sessionInfo[$index]['window']) ?></span>
+                        </p>
                         <strong data-summary-price>₱<?= esc(number_format((float) $service['price'], 2)) ?></strong>
                     </li>
                 <?php endforeach ?>

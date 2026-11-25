@@ -252,10 +252,54 @@ class BookingController extends BaseController
             'services' => $services,
             'addonsByService' => $addonsByService,
             'cartAddons' => $cartAddons,
+            'stylistNames' => $this->stylistNames(),
             'total' => round($total, 2),
             'today' => date('Y-m-d'),
             'lastDate' => date('Y-m-d', strtotime('+' . BookingService::DATE_WINDOW_DAYS . ' days')),
         ]);
+    }
+
+    public function visitAvailability()
+    {
+        $serviceId = (int) ($this->request->getGet('service_id') ?? 0);
+        $date = (string) ($this->request->getGet('date') ?? '');
+        $stylistId = (int) ($this->request->getGet('stylist_id') ?? 0);
+        $addonIds = $this->request->getGet('addon_ids');
+
+        $service = (new ServiceModel())->where('is_active', 1)->find($serviceId);
+
+        if (! $service) {
+            return $this->response->setStatusCode(404)->setJSON([
+                'message' => 'That service is not available.',
+            ]);
+        }
+
+        if (! $this->isValidDate($date) || $date < date('Y-m-d')) {
+            return $this->response->setStatusCode(400)->setJSON([
+                'message' => 'Choose a valid date.',
+            ]);
+        }
+
+        return $this->response->setJSON((new BookingService())->visitAvailability(
+            (int) $service['id'],
+            $date,
+            $stylistId > 0 ? $stylistId : null,
+            is_array($addonIds) ? $addonIds : []
+        ));
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function stylistNames(): array
+    {
+        $names = [];
+
+        foreach ((new UserModel())->where('role', 'stylist')->where('is_active', 1)->findAll() as $stylist) {
+            $names[(int) $stylist['id']] = $stylist['first_name'] . ' ' . $stylist['last_name'];
+        }
+
+        return $names;
     }
 
     public function createVisit()
@@ -289,6 +333,7 @@ class BookingController extends BaseController
                 'service_id' => (int) $serviceId,
                 'appointment_date' => trim((string) ($session['appointment_date'] ?? '')),
                 'time' => trim((string) ($session['time'] ?? '')),
+                'stylist_id' => max(0, (int) ($session['stylist_id'] ?? 0)),
                 'addon_ids' => is_array($session['addon_ids'] ?? null) ? $session['addon_ids'] : [],
             ];
         }

@@ -408,13 +408,18 @@
         cartQueue = run.catch(function () {});
         return run;
     };
-    var setCartStatus = function (message) {
+    var setCartStatus = function (message, state) {
         var status = document.querySelector('[data-cart-status]');
         if (!status) {
             return;
         }
         status.textContent = message || '';
         status.hidden = !message;
+        if (message) {
+            status.dataset.state = state || 'success';
+        } else {
+            delete status.dataset.state;
+        }
     };
     var applyCartPayload = function (form, payload) {
         var cartIds = payload.cartIds.map(Number);
@@ -461,6 +466,19 @@
                     cartButton.hidden = inCart;
                 }
             }
+            var inVisit = cartForm.querySelector('[data-cart-in-cart]');
+            if (inVisit && booking) {
+                inVisit.hidden = !inCart;
+            }
+            if (booking) {
+                Array.prototype.forEach.call(cartForm.querySelectorAll('input[name="addon_ids[]"]'), function (input) {
+                    input.disabled = !inCart;
+                });
+                var addonsHint = cartForm.querySelector('[data-addons-hint]');
+                if (addonsHint) {
+                    addonsHint.hidden = inCart;
+                }
+            }
             if (label && !booking) {
                 label.textContent = inCart ? 'Remove from visit' : 'Add to visit';
             }
@@ -474,7 +492,7 @@
             summary.innerHTML = payload.summaryHtml;
         }
 
-        setCartStatus(payload.message);
+        setCartStatus(payload.message, 'success');
 
         if (form.dataset.cartAction !== 'remove' && form.dataset.addonsWasOpen) {
             var reopenPopover = document.getElementById(form.dataset.addonsWasOpen);
@@ -504,11 +522,11 @@
         form.dataset.addonSaving = '1';
         form.dataset.addonPending = '0';
         form.dataset.addonsWasOpen = '';
-        setCartStatus('Saving add-ons…');
+        setCartStatus('Saving add-ons…', 'saving');
 
         refreshCart(form)
             .catch(function (error) {
-                setCartStatus(error.message || 'Add-ons could not be saved. Change a selection to retry.');
+                setCartStatus(error.message || 'Add-ons could not be saved. Change a selection to retry.', 'error');
             })
             .then(function () {
                 form.dataset.addonSaving = '0';
@@ -575,7 +593,7 @@
 
             refreshCart(form)
                 .catch(function (error) {
-                    setCartStatus(error.message || 'The service menu could not be updated. Please try again.');
+                    setCartStatus(error.message || 'The service menu could not be updated. Please try again.', 'error');
                 })
                 .then(function () {
                     form.dataset.submitting = '0';
@@ -617,6 +635,37 @@
         var peso = function (value) {
             return '₱' + value.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         };
+        var monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        var clockLabel = function (minutes) {
+            var hour = Math.floor(minutes / 60) % 24;
+            var suffix = hour >= 12 ? 'PM' : 'AM';
+            var display = hour % 12 || 12;
+            return display + ':' + String(minutes % 60).padStart(2, '0') + ' ' + suffix;
+        };
+        var sessionWindow = function (card, minutes) {
+            var dateInput = card.querySelector('[data-session-date]');
+            var timeInput = card.querySelector('[data-session-time]');
+
+            if (!dateInput || !dateInput.value) {
+                return 'No date selected';
+            }
+
+            var parts = dateInput.value.split('-');
+            var label = monthNames[Number(parts[1]) - 1] + ' ' + Number(parts[2]);
+
+            if (!timeInput || !timeInput.value) {
+                return label + ' · No time selected';
+            }
+
+            var clock = timeInput.value.split(':');
+            var start = Number(clock[0]) * 60 + Number(clock[1]);
+
+            return label + ' · ' + clockLabel(start) + ' – ' + clockLabel(start + minutes);
+        };
+        var stylistLabel = function (card) {
+            var select = card.querySelector('[data-session-stylist]');
+            return select && select.selectedIndex >= 0 ? select.options[select.selectedIndex].textContent : 'Any available';
+        };
         var recalcVisit = function () {
             var total = 0;
 
@@ -635,6 +684,8 @@
                 if (row) {
                     row.querySelector('[data-summary-price]').textContent = peso(price);
                     row.querySelector('[data-summary-duration]').textContent = minutes;
+                    row.querySelector('[data-summary-stylist]').textContent = stylistLabel(card);
+                    row.querySelector('[data-summary-window]').textContent = sessionWindow(card, minutes);
                 }
             });
 
@@ -653,8 +704,146 @@
                 balanceField.textContent = peso(Math.round((total - deposit) * 100) / 100);
             }
         };
+        var syncSessionAvailability = function (card) {
+            var url = card.dataset.availabilityUrl;
+            var dateInput = card.querySelector('[data-session-date]');
+            var select = card.querySelector('[data-session-stylist]');
+            var timeInput = card.querySelector('[data-session-time]');
+            var list = card.querySelector('[data-session-times]');
+            var hint = card.querySelector('[data-session-hint]');
+
+            if (!url || !dateInput || !select) {
+                return;
+            }
+
+            var request = String((parseInt(card.dataset.availabilityRequest, 10) || 0) + 1);
+            card.dataset.availabilityRequest = request;
+
+            if (!dateInput.value) {
+                select.innerHTML = '';
+                var any = document.createElement('option');
+                any.value = '0';
+                any.textContent = 'Any available';
+                select.appendChild(any);
+                if (list) {
+                    list.innerHTML = '';
+                }
+                if (hint) {
+                    hint.textContent = 'Choose a date to see available start times.';
+                }
+                recalcVisit();
+                return;
+            }
+
+            var params = new URLSearchParams();
+            params.set('service_id', card.dataset.serviceId || '0');
+            params.set('date', dateInput.value);
+            params.set('stylist_id', select.value || '0');
+            Array.prototype.forEach.call(card.querySelectorAll('input[name$="[addon_ids][]"]:checked'), function (box) {
+                params.append('addon_ids[]', box.value);
+            });
+
+            if (hint) {
+                hint.textContent = 'Checking availability…';
+            }
+
+            fetch(url + '?' + params.toString(), {
+                credentials: 'same-origin',
+                headers: { Accept: 'application/json' }
+            })
+                .then(function (response) {
+                    if (!response.ok) {
+                        throw new Error('Availability request failed');
+                    }
+                    return response.json();
+                })
+                .then(function (data) {
+                    if (card.dataset.availabilityRequest !== request) {
+                        return;
+                    }
+
+                    var chosen = select.value;
+                    var found = chosen === '0';
+                    select.innerHTML = '';
+                    var anyOption = document.createElement('option');
+                    anyOption.value = '0';
+                    anyOption.textContent = 'Any available';
+                    select.appendChild(anyOption);
+
+                    Array.prototype.forEach.call(data.stylists || [], function (stylist) {
+                        var option = document.createElement('option');
+                        option.value = String(stylist.stylist_id);
+                        option.textContent = stylist.stylist_name;
+                        if (option.value === chosen) {
+                            option.selected = true;
+                            found = true;
+                        }
+                        select.appendChild(option);
+                    });
+
+                    if (!found) {
+                        select.value = '0';
+                        syncSessionAvailability(card);
+                        return;
+                    }
+
+                    if (list) {
+                        list.innerHTML = '';
+                        Array.prototype.forEach.call(data.times || [], function (slot) {
+                            var option = document.createElement('option');
+                            option.value = slot.time;
+                            option.label = slot.label;
+                            list.appendChild(option);
+                        });
+                    }
+
+                    if (timeInput && timeInput.value) {
+                        var stillOpen = (data.times || []).some(function (slot) {
+                            return slot.time === timeInput.value;
+                        });
+                        if (!stillOpen) {
+                            timeInput.value = '';
+                        }
+                    }
+
+                    if (hint) {
+                        var count = (data.times || []).length;
+                        hint.textContent = count > 0
+                            ? count + ' start times available for this session.'
+                            : 'No start times available. Try another date or stylist.';
+                    }
+
+                    recalcVisit();
+                })
+                .catch(function () {
+                    if (hint) {
+                        hint.textContent = 'Could not load availability. Adjust the date or stylist and try again.';
+                    }
+                });
+        };
 
         planner.addEventListener('change', recalcVisit);
+
+        Array.prototype.forEach.call(planner.querySelectorAll('[data-session-index]'), function (card) {
+            card.addEventListener('change', function (event) {
+                var target = event.target;
+
+                if (!target || !target.matches('[data-session-date], [data-session-stylist], input[name$="[addon_ids][]"]')) {
+                    return;
+                }
+
+                clearTimeout(card.availabilityTimer);
+                card.availabilityTimer = setTimeout(function () {
+                    syncSessionAvailability(card);
+                }, 250);
+            });
+
+            var dateInput = card.querySelector('[data-session-date]');
+            if (dateInput && dateInput.value) {
+                syncSessionAvailability(card);
+            }
+        });
+
         recalcVisit();
     }
 
