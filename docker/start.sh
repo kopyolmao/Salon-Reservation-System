@@ -46,4 +46,8 @@ sed -ri "s/^Listen 80$/Listen ${PORT}/" /etc/apache2/ports.conf
 sed -ri "s/<VirtualHost \*:80>/<VirtualHost *:${PORT}>/" /etc/apache2/sites-available/000-default.conf
 echo "ServerName ${HOSTNAME:-localhost}" >> /etc/apache2/apache2.conf
 
+echo "[deploy] CI_ENV=${CI_ENV:-unset}"
+echo "[deploy] envfile: $(grep '^CI_ENVIRONMENT' /var/www/html/.env)"
+echo "[deploy] boot: $(ls /var/www/html/app/Config/Boot/ 2>&1 | tr '\n' ' ')"
+
 exec apache2-foreground
