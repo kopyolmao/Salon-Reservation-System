@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| Document version | 1.0 |
-| Date | 2026-11-16 |
+| Document version | 1.1 |
+| Date | 2026-11-28 |
 | System | Salon reservation system for LUMÉ Beauty Studio |
 | Codebase | `Salon-Reservation-System` |
 | Audience | Product owner, developers, testers, operators |
@@ -18,19 +18,26 @@ This SRS describes the system as built and the rules it must keep. Requirements 
 
 Define the functional and non-functional requirements of the LUMÉ Beauty Studio reservation platform: a web application where customers reserve appointment slots in advance, pay a deposit online, and manage their bookings, while salon staff view schedules and advance reservation states.
 
-### 1.2 Scope
+### 1.2 General Scope
+
+The purpose of the system is to let LUMÉ customers reserve one or more salon services in advance, pay the required 20% deposit online, and manage their reservations, while salon staff operate the schedule, appointments, clients, services, and team from one back office. The scope below defines what that purpose covers and excludes.
 
 In scope:
 
-- Customer self-registration with email verification.
-- Public service catalog and advance booking on a 15-minute start grid.
-- Automatic stylist assignment to the requested time.
-- 20% deposit payment through PayMongo.
-- Reservation lifecycle: hold, confirm, cancel, expire, complete.
-- Staff/stylist views of appointments, clients, staff, and services, with service and staff management for owners and managers.
+- Customer self-registration, email verification, login, password reset, and profile management.
+- Staff self-registration through a private tokenized link, email verification, owner approval of the requested role, and login only after approval.
+- Public service catalog with duration and price; per-service add-ons appear only during authenticated booking.
+- Multi-service visits: one or more sessions per reservation, each with its own date, time, and stylist, and one combined visit deposit.
+- Customer-selected stylist or automatic assignment of the first free qualified stylist.
+- Availability on a 15-minute start grid inside staff shifts, respecting existing bookings, approved leave, and time-specific blocks.
+- 20% deposit payment through PayMongo with verified webhook, plus in-studio balance collection.
+- Reservation lifecycle: hold, confirm, check-in, complete, cancel, expire, no-show, reschedule, and stylist reassignment.
+- Staff and stylist views of appointments, clients, staff, services, availability, and dashboard summaries, with service and staff management for owners and managers.
+- Appointment reminders at 24 hours, 1 hour, and the scheduled start when the scheduler runs.
 - Audit logging of consequential actions.
+- Responsive desktop, tablet, and phone layouts.
 
-Out of scope: walk-ins, queue tickets, check-in, multi-service visits, rescheduling, customer-selected stylists, automatic refunds, marketing automation, and notification emails beyond verification codes.
+Out of scope: walk-ins, queue tickets, waitlists, recurring appointments, packages or nested services, guest checkout, automatic refunds, card-data storage, time-off request/approval screens, reports or analytics beyond dashboard summaries, client CRUD, multi-branch operation, multi-currency, multi-language, a native mobile app, and offline mode.
 
 ### 1.3 Definitions
 
@@ -244,7 +251,7 @@ Customers can only reach their own appointments and payments. Every ownership ch
 | BR-7 | The system assigns stylists; customers choose time, not stylist. |
 | BR-8 | Start times are offered on a 15-minute grid, but the whole service must fit the stylist's shift. |
 | BR-9 | Studio time is `Asia/Manila` for all dates, times, and deadlines. |
-| BR-10 | Staff accounts are provisioned out of band; self-registration always creates customers. |
+| BR-10 | Staff self-register only through a private invite link, verify their email, and stay inactive until the owner approves the requested role. Public registration always creates customers. |
 | BR-11 | Service and staff data changes are not exposed in the UI; list pages are read-only. |
 
 ---
@@ -345,17 +352,19 @@ Retention: appointments, transactions, and audit logs are kept indefinitely for 
 
 ## 8. Out of Scope (Current Release)
 
-- Walk-ins, queue tickets, check-in.
+- Walk-ins, queue tickets, waitlists, and recurring appointments.
 - Service packages and nested service/sub-service catalogs (add-ons are flat extras attached to one service).
-- Rescheduling; customers cancel and rebook.
-- Customer-selected stylist.
-- Automatic refunds and refund execution UI.
-- Reminder, confirmation, and marketing emails.
-- Staff schedule/time-off management UI.
-- Service, staff, and client CRUD.
-- Reports, exports, and analytics beyond the dashboard summary.
-- Differentiated owner/manager/receptionist permission matrix.
-- Multi-location and multi-currency.
+- Guest checkout; booking and payment require a verified account.
+- Automatic refunds; staff review a `refund_pending` payment and submit the refund.
+- Card data storage or processing; PayMongo hosts checkout.
+- Time-off request and approval screens.
+- Reports, exports, and analytics beyond dashboard summaries and the customer calendar file.
+- Client CRUD; the client list is read-only beyond customer profile editing.
+- Hard deletion of services; services are deactivated to preserve history.
+- Differentiated owner/manager permission matrix; both share management access.
+- Multi-branch, multi-currency, and multi-language operation.
+- Native mobile apps and offline mode.
+- Payroll, inventory, commissions, and accounting.
 
 ---
 
@@ -363,13 +372,13 @@ Retention: appointments, transactions, and audit logs are kept indefinitely for 
 
 | Item | Current state | Decision needed |
 |---|---|---|
-| Hold grace | 15 minutes enforced | Adopt 17-minute (15 + 2) maximum or drop it from the architecture |
+| Scheduler deployment | Reminder command exists; expiry and reminder jobs need cron/Task Scheduler in production | Choose the production scheduler and monitoring owner |
 | No-show deposit | Deposit remains recorded as `deposit_paid`; no automatic refund | Staff decide whether to refund or retain it |
-| Refund procedure | `refund_pending` flag only | Who refunds, through what tool, and how it is recorded |
-| Role matrix | Manager/receptionist/superadmin share access | Exact permissions per role |
-| Email delivery | Gmail SMTP verified locally with a real OTP email | Keep the App Password out of git; use server environment variables in production |
-| Live payment | Sandbox logic tested; no real webhook delivery observed | Complete a live PayMongo transaction end to end |
-| Stylist choice | Auto-assigned alphabetically | Keep auto-assignment or expose free stylists |
+| Live payment | Sandbox and webhook logic implemented; no completed live PayMongo charge verified | Complete a live PayMongo transaction end to end |
+| Email delivery | Gmail SMTP verified locally with a real OTP email | Use server environment variables and rotate the App Password |
+| Add-on management | Add-ons are managed in the database; no admin screen | Decide whether add-ons need a staff-facing CRUD screen |
+| Time-off requests | Approved leave can block availability, but staff cannot request or approve leave in-app | Decide whether to add a leave request workflow |
+| Appointment detail for staff | Staff operate from the appointments table and reassign screen; there is no dedicated staff detail page | Decide whether staff need the full customer-style detail view |
 
 ---
 

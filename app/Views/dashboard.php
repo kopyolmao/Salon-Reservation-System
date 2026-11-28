@@ -152,5 +152,38 @@ $statusLabel = [
             </section>
         </div>
     </div>
+
+    <?php if (! empty($pendingApplications)): ?>
+        <section class="panel dash-approvals">
+            <div class="panel-header">
+                <div>
+                    <span class="eyebrow">TEAM</span>
+                    <h3>Staff applications</h3>
+                </div>
+                <span class="status pending"><?= count($pendingApplications) ?> waiting</span>
+            </div>
+            <div class="approval-list">
+                <?php foreach ($pendingApplications as $application): ?>
+                    <div class="approval-row">
+                        <div>
+                            <strong><?= esc($application['first_name'] . ' ' . $application['last_name']) ?></strong>
+                            <span><?= esc(ucfirst($application['requested_role'])) ?> · <?= esc($application['email']) ?> · <?= esc($application['phone']) ?></span>
+                            <small>Email verified <?= esc(date('M j, Y g:i A', strtotime($application['updated_at']))) ?></small>
+                        </div>
+                        <div class="approval-actions">
+                            <form method="post" action="<?= site_url('staff/applications/' . $application['id'] . '/approve') ?>">
+                                <?= csrf_field() ?>
+                                <button class="action-btn complete" type="submit">Approve</button>
+                            </form>
+                            <form method="post" action="<?= site_url('staff/applications/' . $application['id'] . '/reject') ?>" onsubmit="return confirm('Reject this staff application?')">
+                                <?= csrf_field() ?>
+                                <button class="action-btn cancel" type="submit">Reject</button>
+                            </form>
+                        </div>
+                    </div>
+                <?php endforeach ?>
+            </div>
+        </section>
+    <?php endif ?>
 </div>
 <?= $this->endSection() ?>

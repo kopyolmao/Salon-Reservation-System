@@ -130,6 +130,16 @@ class Dashboard extends BaseController
             ->get()
             ->getResultArray();
 
+        $pendingApplications = session('role') === 'superadmin'
+            ? db_connect()->table('staff_applications sa')
+                ->select('sa.*, u.first_name, u.last_name, u.email, u.phone')
+                ->join('users u', 'u.id = sa.user_id')
+                ->where('sa.status', 'pending_approval')
+                ->orderBy('sa.created_at', 'ASC')
+                ->get()
+                ->getResultArray()
+            : [];
+
         return view('dashboard', [
             'title' => 'Dashboard',
             'todayCount' => $todayCount,
@@ -138,6 +148,7 @@ class Dashboard extends BaseController
             'deposits' => (float) ($depositRow['total'] ?? 0),
             'schedule' => $schedule,
             'topServices' => $topServices,
+            'pendingApplications' => $pendingApplications,
         ]);
     }
 

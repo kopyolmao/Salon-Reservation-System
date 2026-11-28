@@ -68,37 +68,60 @@
             <p>Blocked dates and times will appear here.</p>
         </div>
     <?php else: ?>
-        <div class="table-wrap">
-            <table class="data-table">
-                <thead>
-                    <tr>
-                        <th scope="col">Stylist</th>
-                        <th scope="col">Date</th>
-                        <th scope="col">Time</th>
-                        <th scope="col">Reason</th>
-                        <th scope="col"><span class="visually-hidden">Actions</span></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php foreach ($blocks as $block): ?>
-                        <tr>
-                            <td data-label="Stylist"><strong class="cell-strong"><?= esc($block['first_name'] . ' ' . $block['last_name']) ?></strong></td>
-                            <td data-label="Date"><?= esc(date('M j, Y', strtotime($block['block_date']))) ?></td>
-                            <td data-label="Time"><?= esc(substr($block['start_time'], 0, 5) . ' – ' . substr($block['end_time'], 0, 5)) ?></td>
-                            <td data-label="Reason"><?= esc($block['reason'] ?: '—') ?></td>
-                            <td class="cell-actions" data-label="Actions">
-                                <?php if ($canManage): ?>
-                                    <form class="action-form" method="post" action="<?= site_url('staff/unavailability/' . $block['id'] . '/delete') ?>" onsubmit="return confirm('Remove this blocked time?')">
-                                        <?= csrf_field() ?>
-                                        <button class="action-btn cancel" type="submit">Remove</button>
-                                    </form>
-                                <?php endif ?>
-                            </td>
-                        </tr>
-                    <?php endforeach ?>
-                </tbody>
-            </table>
+        <div class="conflict-list">
+            <?php foreach ($blocks as $block): ?>
+                <div class="conflict-row">
+                    <div>
+                        <strong><?= esc($block['first_name'] . ' ' . $block['last_name']) ?></strong>
+                        <span>
+                            <?= esc(date('M j, Y', strtotime($block['block_date']))) ?> ·
+                            <?= esc(substr($block['start_time'], 0, 5) . ' – ' . substr($block['end_time'], 0, 5)) ?>
+                        </span>
+                        <small><?= esc($block['reason'] ?: 'No reason recorded') ?></small>
+                    </div>
+                    <?php if ($canManage): ?>
+                        <form class="action-form" method="post" action="<?= site_url('staff/unavailability/' . $block['id'] . '/delete') ?>" onsubmit="return confirm('Remove this blocked time?')">
+                            <?= csrf_field() ?>
+                            <button class="action-btn cancel" type="submit">Remove</button>
+                        </form>
+                    <?php endif ?>
+                </div>
+            <?php endforeach ?>
         </div>
     <?php endif ?>
 </section>
+<?php if ($conflicts !== []): ?>
+    <section class="panel">
+        <div class="panel-header">
+            <div>
+                <span class="eyebrow">ACTION NEEDED</span>
+                <h3>Affected bookings</h3>
+            </div>
+            <span class="status pending"><?= count($conflicts) ?> to review</span>
+        </div>
+        <p class="auth-hint">These active bookings overlap a blocked period. Reassign each one to a qualified stylist who is free at the booked time, then tell the customer about the change.</p>
+
+        <div class="conflict-list">
+            <?php foreach ($conflicts as $conflict): ?>
+                <div class="conflict-row">
+                    <div>
+                        <strong><?= esc($conflict['customer_first'] . ' ' . $conflict['customer_last']) ?></strong>
+                        <span>
+                            <?= esc($conflict['service_name']) ?> ·
+                            <?= esc(date('M j, Y', strtotime($conflict['appointment_date']))) ?>
+                            <?= esc(substr($conflict['start_time'], 0, 5) . ' – ' . substr($conflict['end_time'], 0, 5)) ?>
+                        </span>
+                        <small>
+                            Blocked <?= esc(substr($conflict['block_start'], 0, 5) . ' – ' . substr($conflict['block_end'], 0, 5)) ?>
+                            · <?= esc($conflict['status'] === 'confirmed' ? 'Confirmed' : 'Awaiting deposit') ?>
+                        </small>
+                    </div>
+                    <?php if ($canManage): ?>
+                        <a class="action-btn" href="<?= site_url('appointments/' . $conflict['id'] . '/reassign') ?>">Find replacement</a>
+                    <?php endif ?>
+                </div>
+            <?php endforeach ?>
+        </div>
+    </section>
+<?php endif ?>
 <?= $this->endSection() ?>

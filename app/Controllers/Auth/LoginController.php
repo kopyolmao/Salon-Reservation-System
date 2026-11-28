@@ -109,10 +109,27 @@ class LoginController extends BaseController
 
         $user = (new UserModel())->where('email', $this->request->getPost('email'))->first();
 
-        if (! $user || ! $user['is_active'] || ! password_verify($this->request->getPost('password'), $user['password_hash'])) {
+        if (! $user || ! password_verify((string) $this->request->getPost('password'), $user['password_hash'])) {
             $throttler->check($throttleKey, 5, 15 * MINUTE);
 
             return redirect()->back()->withInput()->with('error', 'Invalid email or password.');
+        }
+
+        if (! $user['is_active']) {
+            $application = db_connect()->table('staff_applications')
+                ->where('user_id', (int) $user['id'])
+                ->orderBy('id', 'DESC')
+                ->get()
+                ->getRowArray();
+
+            $message = match ($application['status'] ?? '') {
+                'pending_email' => 'Verify your staff email before signing in.',
+                'pending_approval' => 'Your staff account is waiting for owner approval.',
+                'rejected' => 'Your staff application was rejected. Contact the owner if this is a mistake.',
+                default => 'This account is inactive. Contact the salon owner.',
+            };
+
+            return redirect()->back()->withInput()->with('error', $message);
         }
 
         $throttler->remove($throttleKey);

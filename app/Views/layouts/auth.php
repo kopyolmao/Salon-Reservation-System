@@ -5,6 +5,7 @@ $isRegister = $path === 'register';
 $pageTitle = match (true) {
     $isLogin => 'Log in',
     $isRegister => 'Create account',
+    str_starts_with($path, 'staff/join') => 'Staff registration',
     $path === 'verify-email' => 'Verify email',
     default => 'LUMÉ Beauty Studio',
 };

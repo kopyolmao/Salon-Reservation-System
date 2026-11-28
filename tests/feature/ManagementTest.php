@@ -346,6 +346,47 @@ final class ManagementTest extends CIUnitTestCase
         return (int) $this->db->insertID();
     }
 
+    public function testUnavailabilityFlagsAffectedBookingsForReassignment(): void
+    {
+        $manager = $this->insertUser('manager', 'Block Manager');
+        $customer = $this->insertUser('customer', 'Block Client');
+        $stylist = $this->insertUser('stylist', 'Block Stylist');
+        $serviceId = $this->insertService();
+        $date = date('Y-m-d', strtotime('+7 days'));
+        $now = date('Y-m-d H:i:s');
+
+        $this->db->table('appointments')->insert([
+            'reference_number' => 'BKBLOCK' . strtoupper(bin2hex(random_bytes(3))),
+            'customer_id' => $customer,
+            'stylist_id' => $stylist,
+            'service_id' => $serviceId,
+            'appointment_date' => $date,
+            'start_time' => '10:00:00',
+            'end_time' => '10:30:00',
+            'status' => 'confirmed',
+            'is_overtime' => 0,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        $appointmentId = (int) $this->db->insertID();
+
+        $this->postAs($this->sessionFor($manager, 'manager'), 'staff/unavailability', [
+            'stylist_id' => $stylist,
+            'block_date' => $date,
+            'start_time' => '09:30',
+            'end_time' => '11:00',
+            'reason' => 'Training',
+        ])->assertRedirectTo('/staff/unavailability');
+
+        $page = $this->withSession($this->sessionFor($manager, 'manager'))
+            ->get('staff/unavailability');
+
+        $page->assertStatus(200);
+        $page->assertSee('Affected bookings');
+        $page->assertSee('Find replacement');
+        $page->assertSee('appointments/' . $appointmentId . '/reassign');
+    }
+
     public function testManagerCanOpenReassignPage(): void
     {
         $manager = $this->insertUser('manager', 'Reassign Manager');

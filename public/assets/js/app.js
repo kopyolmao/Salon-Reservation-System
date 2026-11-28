@@ -895,6 +895,116 @@
                 });
         };
 
+        var autoFillTimer;
+        var timeToMinutes = function (value) {
+            var parts = value.split(':');
+            return Number(parts[0]) * 60 + Number(parts[1]);
+        };
+        var cardDuration = function (card) {
+            var minutes = parseInt(card.dataset.baseDuration, 10) || 0;
+            Array.prototype.forEach.call(card.querySelectorAll('input[name$="[addon_ids][]"]:checked'), function (box) {
+                minutes += parseInt(box.dataset.duration, 10) || 0;
+            });
+            return minutes;
+        };
+        var fetchCardAvailability = function (card, date) {
+            var params = new URLSearchParams();
+            params.set('service_id', card.dataset.serviceId || '0');
+            params.set('date', date);
+            params.set('stylist_id', (card.querySelector('[data-session-stylist]') || {}).value || '0');
+            Array.prototype.forEach.call(card.querySelectorAll('input[name$="[addon_ids][]"]:checked'), function (box) {
+                params.append('addon_ids[]', box.value);
+            });
+
+            return fetch(card.dataset.availabilityUrl + '?' + params.toString(), {
+                credentials: 'same-origin',
+                headers: { Accept: 'application/json' }
+            }).then(function (response) {
+                if (!response.ok) {
+                    throw new Error('Availability request failed');
+                }
+                return response.json();
+            });
+        };
+        var nextDate = function (date, days) {
+            var next = new Date(date + 'T12:00:00');
+            next.setDate(next.getDate() + days);
+            return next.toISOString().slice(0, 10);
+        };
+        var autoFillFromFirst = function () {
+            var cards = Array.prototype.slice.call(planner.querySelectorAll('[data-session-index]'));
+            if (cards.length < 2) {
+                return;
+            }
+
+            var firstDate = cards[0].querySelector('[data-session-date]');
+            var firstTime = cards[0].querySelector('[data-session-time]');
+            if (!firstDate || !firstTime || !firstDate.value || !firstTime.value) {
+                return;
+            }
+
+            var cursor = timeToMinutes(firstTime.value) + cardDuration(cards[0]);
+            var chain = Promise.resolve();
+
+            cards.slice(1).forEach(function (card) {
+                chain = chain.then(function () {
+                    var dateInput = card.querySelector('[data-session-date]');
+                    var timeInput = card.querySelector('[data-session-time]');
+                    var hint = card.querySelector('[data-session-hint]');
+
+                    if (!dateInput || !timeInput) {
+                        return;
+                    }
+
+                    if (card.dataset.sessionManual === '1') {
+                        if (dateInput.value && timeInput.value) {
+                            cursor = Math.max(cursor, timeToMinutes(timeInput.value) + cardDuration(card));
+                        }
+                        return;
+                    }
+
+                    var duration = cardDuration(card);
+                    var attempt = 0;
+
+                    var tryDate = function (day) {
+                        if (attempt >= 7) {
+                            dateInput.value = '';
+                            timeInput.value = '';
+                            if (hint) {
+                                hint.textContent = 'No automatic slot found. Choose a date for this session.';
+                            }
+                            return;
+                        }
+
+                        return fetchCardAvailability(card, day).then(function (data) {
+                            var slots = data.times || [];
+                            var minimum = attempt === 0 ? cursor : 0;
+                            var slot = slots.find(function (entry) {
+                                return timeToMinutes(entry.time) >= minimum;
+                            });
+
+                            if (!slot) {
+                                attempt += 1;
+                                return tryDate(nextDate(day, 1));
+                            }
+
+                            dateInput.value = day;
+                            timeInput.value = slot.time;
+                            card.dataset.autoScheduled = '1';
+                            cursor = timeToMinutes(slot.time) + duration;
+                            return syncSessionAvailability(card);
+                        });
+                    };
+
+                    return tryDate(firstDate.value);
+                });
+            });
+
+            chain.then(function () {
+                recalcVisit();
+            });
+        };
+
         planner.addEventListener('change', recalcVisit);
 
         Array.prototype.forEach.call(planner.querySelectorAll('[data-session-index]'), function (card) {
@@ -907,6 +1017,17 @@
 
                 card.dataset.sessionTouched = '1';
                 validateSession(card, true);
+
+                if (target.matches('[data-session-date], [data-session-time]')) {
+                    card.dataset.sessionManual = '1';
+                    card.dataset.autoScheduled = '0';
+                }
+
+                var firstCard = planner.querySelector('[data-session-index]');
+                if (firstCard) {
+                    clearTimeout(autoFillTimer);
+                    autoFillTimer = setTimeout(autoFillFromFirst, 350);
+                }
 
                 if (!target.matches('[data-session-date], [data-session-stylist], input[name$="[addon_ids][]"]')) {
                     return;

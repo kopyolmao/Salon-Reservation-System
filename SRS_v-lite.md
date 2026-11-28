@@ -1,6 +1,6 @@
 # LUMÉ Beauty Studio — SRS (Lite)
 
-Version 1.2 · 2026-11-23 · Short companion to `SRS.md`
+Version 1.3 · 2026-11-28 · Short companion to `SRS.md`
 
 ## What it is
 
@@ -19,12 +19,14 @@ A web application for advance salon reservations at one studio. Customers regist
 
 Customers can only ever reach their own appointments, payments, receipts, reschedules, and profile.
 
-## Scope
+## General Scope
+
+The purpose of the system is to let customers reserve one or more salon services in advance, pay a combined 20% deposit through PayMongo, and manage their own bookings, while salon staff run the schedule, appointments, clients, services, availability, and team from a single back office.
 
 ### In scope
 
-- **Accounts and access** — self-registration, login/logout, email verification, self-service password reset, login throttling, role-based routes, server-side ownership checks, profile and password changes.
-- **Service catalog** — active services with duration, price, optional per-service add-ons, and required 20% deposit.
+- **Accounts and access** — self-registration, login/logout, email verification, self-service password reset, login throttling, role-based routes, server-side ownership checks, profile and password changes. Staff self-register only through a private tokenized link, verify their email, and remain inactive until the owner approves the requested role.
+- **Service catalog** — active services with duration and price. Optional per-service add-ons are shown during authenticated booking, not on the guest landing page.
 - **Advance booking** — one or more service sessions per visit; each session has its own date and time, while one combined visit total and deposit apply. Optional add-ons extend a session's duration and price. Sessions must not overlap when assigned to the same stylist. Fifteen-minute start grid and six-month booking window.
 - **Stylist assignment** — automatic assignment of the first free qualified stylist by default; the customer may pick any listed free qualified stylist. The whole service must fit inside the stylist's shift and not overlap an active booking, approved leave, or a time-specific block. Staff can reassign an active future appointment without changing its time.
 - **Deposit and balance** — server-calculated 20% deposit, hosted PayMongo checkout, verified webhook, amount and currency validation, duplicate-event protection, 15-minute unpaid hold. Staff record the in-studio balance by payment method; the transaction then shows `fully_paid`.
@@ -41,6 +43,7 @@ Customers can only ever reach their own appointments, payments, receipts, resche
 - No walk-ins, queue tickets, waitlists, or recurring appointments.
 - No packages, bundles, or nested service/sub-service catalog. Add-ons are flat extras attached to one service and are not bookable on their own.
 - No guest checkout; a verified account is required.
+- No public staff signup. Staff use a private invite link, verify email, and wait for owner approval.
 - No automatic refunds. Staff review a `refund_pending` payment and submit the PayMongo refund from the appointment list.
 - No processing or storage of card data; PayMongo hosts checkout.
 - No time-off request management UI. Approved leave can block availability in the data, and staff can add time-specific unavailability blocks, but staff cannot request or approve multi-day leave in the app.

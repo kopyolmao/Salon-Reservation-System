@@ -101,7 +101,7 @@ $paymentLabel = [
                     <th scope="col">Schedule</th>
                     <th scope="col">Payment</th>
                     <th scope="col">Status</th>
-                    <th scope="col"><span class="visually-hidden">Actions</span></th>
+                    <th scope="col" aria-label="Actions"></th>
                 </tr>
             </thead>
             <tbody>

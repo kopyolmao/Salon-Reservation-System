@@ -536,10 +536,33 @@ class Staff extends BaseController
             ->get()
             ->getResultArray();
 
+        $conflicts = [];
+
+        if ($blocks !== []) {
+            $rows = $db->table('appointments a')
+                ->select('a.id, a.appointment_date, a.start_time, a.end_time, a.status, a.stylist_id, s.name AS service_name, c.first_name AS customer_first, c.last_name AS customer_last, sb.id AS block_id, sb.start_time AS block_start, sb.end_time AS block_end')
+                ->join('stylist_blocks sb', 'sb.stylist_id = a.stylist_id AND sb.block_date = a.appointment_date')
+                ->join('services s', 's.id = a.service_id', 'left')
+                ->join('users c', 'c.id = a.customer_id', 'left')
+                ->whereIn('sb.id', array_map('intval', array_column($blocks, 'id')))
+                ->whereIn('a.status', ['pending_payment', 'confirmed'])
+                ->where('a.start_time < sb.end_time')
+                ->where('a.end_time > sb.start_time')
+                ->orderBy('a.appointment_date', 'ASC')
+                ->orderBy('a.start_time', 'ASC')
+                ->get()
+                ->getResultArray();
+
+            foreach ($rows as $row) {
+                $conflicts[] = $row;
+            }
+        }
+
         return view('staff/unavailability', [
             'title' => 'Stylist unavailability',
             'stylists' => $stylists,
             'blocks' => $blocks,
+            'conflicts' => $conflicts,
             'canManage' => $this->canManage(),
         ]);
     }
@@ -590,7 +613,20 @@ class Staff extends BaseController
             'end' => $end,
         ]);
 
-        return redirect()->to('/staff/unavailability')->with('success', 'Unavailability saved.');
+        $affected = $db->table('appointments')
+            ->where('stylist_id', $stylistId)
+            ->where('appointment_date', $date)
+            ->whereIn('status', ['pending_payment', 'confirmed'])
+            ->where('start_time <', $end)
+            ->where('end_time >', $start)
+            ->countAllResults();
+
+        return redirect()->to('/staff/unavailability')->with(
+            'success',
+            $affected > 0
+                ? 'Unavailability saved. ' . $affected . ' upcoming booking' . ($affected === 1 ? '' : 's') . ' overlap this block — reassign them below.'
+                : 'Unavailability saved.'
+        );
     }
 
     public function deleteUnavailability($id = null)
@@ -610,6 +646,83 @@ class Staff extends BaseController
         }
 
         return redirect()->to('/staff/unavailability')->with('success', 'Unavailability removed.');
+    }
+
+    public function approveApplication($id = null)
+    {
+        return $this->reviewApplication((int) $id, true);
+    }
+
+    public function rejectApplication($id = null)
+    {
+        return $this->reviewApplication((int) $id, false);
+    }
+
+    private function reviewApplication(int $id, bool $approve)
+    {
+        if (session('role') !== 'superadmin') {
+            return redirect()->to('/dashboard')->with('error', 'Only the owner can review staff applications.');
+        }
+
+        $db = db_connect();
+        $application = $db->table('staff_applications')
+            ->where('id', $id)
+            ->where('status', 'pending_approval')
+            ->get()
+            ->getRowArray();
+
+        if (! $application) {
+            return redirect()->to('/dashboard')->with('error', 'That staff application is not waiting for review.');
+        }
+
+        $user = (new UserModel())->find((int) $application['user_id']);
+
+        if (! $user) {
+            return redirect()->to('/dashboard')->with('error', 'The applicant account no longer exists.');
+        }
+
+        $status = $approve ? 'approved' : 'rejected';
+        $now = date('Y-m-d H:i:s');
+
+        $db->transBegin();
+
+        try {
+            $db->table('staff_applications')->where('id', $id)->update([
+                'status' => $status,
+                'reviewed_by' => (int) session('user_id'),
+                'reviewed_at' => $now,
+                'updated_at' => $now,
+            ]);
+
+            $db->table('users')->where('id', (int) $user['id'])->update([
+                'role' => (string) $application['requested_role'],
+                'is_active' => $approve ? 1 : 0,
+                'email_verified_at' => $user['email_verified_at'] ?: $now,
+                'updated_at' => $now,
+            ]);
+
+            $db->transCommit();
+        } catch (Throwable $e) {
+            $db->transRollback();
+            log_message('error', 'Staff application review failed: {msg}', ['msg' => $e->getMessage()]);
+
+            return redirect()->to('/dashboard')->with('error', 'Could not review the staff application.');
+        }
+
+        (new AuditService())->record(
+            $approve ? 'staff.application_approved' : 'staff.application_rejected',
+            (int) session('user_id'),
+            'user',
+            (int) $user['id'],
+            ['role' => $application['requested_role'], 'application_id' => $id]
+        );
+
+        return redirect()->to('/dashboard')->with(
+            'success',
+            $approve
+                ? 'Staff account approved. The staff member can now sign in.'
+                : 'Staff application rejected. The account cannot sign in.'
+        );
     }
 
     private function canManage(): bool

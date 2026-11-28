@@ -22,6 +22,13 @@ $routes->post('verify-email', 'Auth\VerificationController::verify', ['filter' =
 $routes->post('verify-email/resend', 'Auth\VerificationController::resend', ['filter' => 'auth']);
 $routes->post('verify-email/change', 'Auth\VerificationController::changeEmail', ['filter' => 'auth']);
 
+$routes->get('staff/join/(:segment)', 'StaffJoin::show/$1');
+$routes->post('staff/join/(:segment)', 'StaffJoin::register/$1');
+$routes->get('staff/join/(:segment)/verify', 'StaffJoin::showVerify/$1');
+$routes->post('staff/join/(:segment)/verify', 'StaffJoin::verify/$1');
+$routes->post('staff/join/(:segment)/resend', 'StaffJoin::resend/$1');
+$routes->get('staff/join/(:segment)/pending', 'StaffJoin::pending/$1');
+
 $routes->get('dashboard', 'Dashboard::index', ['filter' => 'auth']);
 
 $routes->get('appointments', 'Appointments::index', ['filter' => 'auth']);
@@ -49,6 +56,8 @@ $routes->get('staff/(:num)/edit', 'Staff::edit/$1', ['filter' => ['auth', 'role:
 $routes->post('staff/(:num)', 'Staff::update/$1', ['filter' => ['auth', 'role:superadmin,manager']]);
 $routes->post('staff/(:num)/toggle', 'Staff::toggle/$1', ['filter' => ['auth', 'role:superadmin,manager']]);
 $routes->post('staff/(:num)/delete', 'Staff::delete/$1', ['filter' => ['auth', 'role:superadmin,manager']]);
+$routes->post('staff/applications/(:num)/approve', 'Staff::approveApplication/$1', ['filter' => ['auth', 'role:superadmin']]);
+$routes->post('staff/applications/(:num)/reject', 'Staff::rejectApplication/$1', ['filter' => ['auth', 'role:superadmin']]);
 
 $routes->post('book/cart/add', 'Customer\BookingController::addToCart');
 $routes->post('book/cart/remove', 'Customer\BookingController::removeFromCart');

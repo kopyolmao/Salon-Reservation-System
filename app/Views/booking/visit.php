@@ -23,6 +23,7 @@ $balance = round((float) $total - $deposit, 2);
 </ol>
 
 <div class="booking-step-content">
+<p class="visit-autofill-note">Pick the first session's date and time. Later sessions fill in automatically, including add-on time; change any session if you need to.</p>
 <form method="post" action="<?= site_url('book/visit') ?>">
     <?= csrf_field() ?>
 
