@@ -5,7 +5,7 @@ PORT="${PORT:-10000}"
 BASE_URL="${APP_URL:-https://localhost}"
 
 cat > /var/www/html/.env <<EOF
-CI_ENVIRONMENT = development
+CI_ENVIRONMENT = ${CI_ENV:-production}
 
 app.baseURL = ${BASE_URL%/}/
 app.indexPage =
@@ -33,7 +33,6 @@ email.SMTPTimeout = 10
 email.fromEmail = ${SMTP_FROM:-${SMTP_USER:-}}
 
 session.driver = 'CodeIgniter\Session\Handlers\FileHandler'
-session.savePath = null
 
 logger.threshold = 4
 
