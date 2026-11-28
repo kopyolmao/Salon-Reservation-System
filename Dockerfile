@@ -1,10 +1,8 @@
 FROM php:8.3-apache
 
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends libicu-dev libzip-dev unzip \
-    && docker-php-ext-install mysqli pdo pdo_mysql intl zip \
-    && a2enmod rewrite \
-    && rm -rf /var/lib/apt/lists/*
+COPY --from=mlocati/php-extension-installer /usr/bin/install-php-extensions /usr/local/bin/
+RUN install-php-extensions mysqli pdo_mysql intl zip \
+    && a2enmod rewrite
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
