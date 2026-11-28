@@ -42,11 +42,12 @@ foreach ($dates as $day) {
 </div>
 
 <ol class="flow-steps" aria-label="Booking progress">
-    <li class="flow-step is-complete"><span><?= icon('check') ?></span> Service</li>
-    <li class="flow-step is-active"><span>2</span> Date &amp; time</li>
+    <li class="flow-step is-complete"><span><?= icon('check') ?></span> Services</li>
+    <li class="flow-step is-active" aria-current="step"><span>2</span> Date &amp; time</li>
     <li class="flow-step"><span>3</span> Confirm</li>
 </ol>
 
+<div class="booking-step-content">
 <form id="bookingForm" method="post" action="<?= site_url('book') ?>">
     <?= csrf_field() ?>
     <input type="hidden" name="service_id" value="<?= esc($service['id']) ?>">
@@ -139,4 +140,5 @@ foreach ($dates as $day) {
         </aside>
     </div>
 </form>
+</div>
 <?= $this->endSection() ?>

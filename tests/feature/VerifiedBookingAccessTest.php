@@ -151,7 +151,99 @@ final class VerifiedBookingAccessTest extends CIUnitTestCase
         $payload = json_decode($result->response()->getBody(), true);
 
         $this->assertSame([], $payload['cartIds']);
-        $this->assertStringContainsString('Choose services', $payload['summaryHtml']);
+        $this->assertStringContainsString('No services selected yet.', $payload['summaryHtml']);
+    }
+
+    public function testGuestCartSurvivesLoginAndOpensCheckout(): void
+    {
+        $userId = $this->insertUser(date('Y-m-d H:i:s'));
+        $email = $this->db->table('users')->where('id', $userId)->get()->getRowArray()['email'];
+        $serviceId = $this->insertService();
+
+        service('superglobals')->setCookie('csrf_cookie_name', self::CSRF);
+        Services::resetSingle('security');
+
+        $result = $this->withSession(['booking_cart_service_ids' => [$serviceId]])
+            ->post('login', [
+                'csrf_test_name' => self::CSRF,
+                'email' => $email,
+                'password' => 'secret',
+            ]);
+
+        $result->assertRedirectTo('/book/visit');
+        $this->assertSame($userId, (int) session('user_id'));
+        $this->assertSame([$serviceId], session('booking_cart_service_ids'));
+
+        $visitSession = array_merge($this->sessionFor($userId), ['booking_cart_service_ids' => [$serviceId]]);
+        $page = $this->withSession($visitSession)->get('book/visit');
+
+        $page->assertStatus(200);
+        $page->assertSee('Fragment Test');
+    }
+
+    public function testLandingReflectsExistingCartForSignedInCustomer(): void
+    {
+        $userId = $this->insertUser(date('Y-m-d H:i:s'));
+        $serviceId = $this->insertService();
+        $session = array_merge($this->sessionFor($userId), ['booking_cart_service_ids' => [$serviceId]]);
+
+        $result = $this->withSession($session)->get('/');
+
+        $result->assertStatus(200);
+        $body = $result->response()->getBody();
+        $this->assertStringContainsString('data-cart-context="landing" data-in-cart="1" hidden', $body);
+        $this->assertStringContainsString('In your visit', $body);
+        $this->assertStringContainsString('data-cart-action="remove"', $body);
+        $this->assertStringContainsString('Remove from visit', $body);
+        $this->assertStringContainsString('Continue to checkout', $body);
+        $this->assertStringContainsString('₱500.00', $body);
+    }
+
+    public function testLandingCartSyncsAfterAjaxAddAndRemove(): void
+    {
+        $userId = $this->insertUser(date('Y-m-d H:i:s'));
+        $serviceId = $this->insertService();
+
+        service('superglobals')->setCookie('csrf_cookie_name', self::CSRF);
+        Services::resetSingle('security');
+
+        $add = $this->withSession($this->sessionFor($userId))
+            ->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])
+            ->post('book/cart/add', [
+                'csrf_test_name' => self::CSRF,
+                'service_id' => $serviceId,
+                'cart_context' => 'landing',
+            ]);
+
+        $add->assertStatus(200);
+        $addPayload = json_decode($add->response()->getBody(), true);
+        $this->assertSame([$serviceId], $addPayload['cartIds']);
+        $this->assertStringContainsString('Continue to checkout', $addPayload['summaryHtml']);
+
+        $session = array_merge($this->sessionFor($userId), [
+            'booking_cart_service_ids' => session('booking_cart_service_ids'),
+        ]);
+        $inCartBody = $this->withSession($session)->get('/')->response()->getBody();
+        $this->assertStringContainsString('data-cart-context="landing" data-in-cart="1" hidden', $inCartBody);
+        $this->assertStringContainsString('data-cart-action="remove"', $inCartBody);
+
+        service('superglobals')->setCookie('csrf_cookie_name', $addPayload['csrfHash']);
+        Services::resetSingle('security');
+
+        $remove = $this->withSession($session)
+            ->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])
+            ->post('book/cart/remove', [
+                'csrf_test_name' => $addPayload['csrfHash'],
+                'service_id' => $serviceId,
+                'cart_context' => 'landing',
+            ]);
+
+        $remove->assertStatus(200);
+        $this->assertSame([], json_decode($remove->response()->getBody(), true)['cartIds']);
+
+        $emptyBody = $this->withSession($this->sessionFor($userId))->get('/')->response()->getBody();
+        $this->assertStringContainsString('data-cart-context="landing" data-in-cart="0"', $emptyBody);
+        $this->assertStringContainsString('data-cart-action="remove" hidden', $emptyBody);
     }
 
     public function testVerifiedCustomerCanAddAndRemoveServiceWithoutReloadingBookingMenu(): void

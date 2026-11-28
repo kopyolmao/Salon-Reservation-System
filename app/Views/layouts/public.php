@@ -87,7 +87,7 @@ $bookUrl = $signedIn ? site_url('book') : site_url('login#service-menu');
                     <strong>LUMÉ</strong>
                     <span>Beauty Studio</span>
                 </a>
-                <p>A quiet studio for hair, skin, and nails, working by appointment only.</p>
+                <p>A hair, skin, and nail studio in Cebu, working by appointment only.</p>
             </div>
 
             <div>

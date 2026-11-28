@@ -25,6 +25,11 @@
             scrim.addEventListener('click', function () { setDrawer(false); });
         }
 
+        var drawerClose = document.getElementById('sidebarClose');
+        if (drawerClose) {
+            drawerClose.addEventListener('click', function () { setDrawer(false); });
+        }
+
         document.addEventListener('keydown', function (event) {
             if (event.key === 'Escape') {
                 setDrawer(false);
@@ -449,12 +454,16 @@
             }
 
             var booking = cartForm.dataset.cartContext === 'booking';
+            var landing = cartForm.dataset.cartContext === 'landing';
             var cartButton = cartForm.querySelector('button[type="submit"]');
             var label = cartForm.querySelector('[data-cart-label]');
             var indicator = cartForm.querySelector('[data-cart-indicator]');
 
             if (booking) {
                 cartForm.dataset.inCart = inCart ? '1' : '0';
+            } else if (landing) {
+                cartForm.dataset.inCart = inCart ? '1' : '0';
+                cartForm.hidden = inCart;
             } else {
                 cartForm.action = inCart ? cartForm.dataset.removeUrl : cartForm.dataset.addUrl;
             }
@@ -466,8 +475,8 @@
                     cartButton.hidden = inCart;
                 }
             }
-            var inVisit = cartForm.querySelector('[data-cart-in-cart]');
-            if (inVisit && booking) {
+            var inVisit = cartForm.parentNode ? cartForm.parentNode.querySelector('[data-cart-in-cart]') : null;
+            if (inVisit && (booking || landing)) {
                 inVisit.hidden = !inCart;
             }
             if (booking) {
@@ -479,7 +488,7 @@
                     addonsHint.hidden = inCart;
                 }
             }
-            if (label && !booking) {
+            if (label && !booking && !landing) {
                 label.textContent = inCart ? 'Remove from visit' : 'Add to visit';
             }
             if (indicator) {
@@ -666,6 +675,63 @@
             var select = card.querySelector('[data-session-stylist]');
             return select && select.selectedIndex >= 0 ? select.options[select.selectedIndex].textContent : 'Any available';
         };
+        var setSessionError = function (input, error, message) {
+            if (!error) {
+                return;
+            }
+
+            error.textContent = message || '';
+            error.hidden = !message;
+
+            if (message) {
+                input.setAttribute('aria-invalid', 'true');
+            } else {
+                input.removeAttribute('aria-invalid');
+            }
+        };
+        var timeIsListed = function (card, value) {
+            var list = card.querySelector('[data-session-times]');
+
+            if (card.dataset.availabilityLoading === '1' || !list || !list.options.length) {
+                return true;
+            }
+
+            return Array.prototype.some.call(list.options, function (option) {
+                return option.value === value;
+            });
+        };
+        var validateSession = function (card, showErrors) {
+            var dateInput = card.querySelector('[data-session-date]');
+            var timeInput = card.querySelector('[data-session-time]');
+            var dateError = card.querySelector('[data-session-error="date"]');
+            var timeError = card.querySelector('[data-session-error="time"]');
+            var dateMessage = '';
+            var timeMessage = '';
+
+            if (!dateInput.value) {
+                dateMessage = 'Choose an appointment date.';
+            } else if (dateInput.min && dateInput.value < dateInput.min) {
+                dateMessage = 'Choose today or a later date.';
+            } else if (dateInput.max && dateInput.value > dateInput.max) {
+                dateMessage = 'That date is outside the booking window.';
+            }
+
+            if (!timeInput.value) {
+                timeMessage = 'Choose a start time.';
+            } else if (timeInput.min && timeInput.value < timeInput.min) {
+                timeMessage = 'Choose 8:00 AM or later.';
+            } else if (timeInput.max && timeInput.value > timeInput.max) {
+                timeMessage = 'Choose a time before 8:00 PM.';
+            } else if (!timeIsListed(card, timeInput.value)) {
+                timeMessage = 'That start time is not available. Pick one from the list.';
+            }
+
+            setSessionError(dateInput, dateError, showErrors ? dateMessage : '');
+            setSessionError(timeInput, timeError, showErrors ? timeMessage : '');
+            card.dataset.sessionValid = dateMessage || timeMessage ? '0' : '1';
+
+            return !dateMessage && !timeMessage;
+        };
         var recalcVisit = function () {
             var total = 0;
 
@@ -720,6 +786,7 @@
             card.dataset.availabilityRequest = request;
 
             if (!dateInput.value) {
+                card.dataset.availabilityLoading = '0';
                 select.innerHTML = '';
                 var any = document.createElement('option');
                 any.value = '0';
@@ -731,6 +798,7 @@
                 if (hint) {
                     hint.textContent = 'Choose a date to see available start times.';
                 }
+                validateSession(card, card.dataset.sessionTouched === '1');
                 recalcVisit();
                 return;
             }
@@ -746,6 +814,8 @@
             if (hint) {
                 hint.textContent = 'Checking availability…';
             }
+
+            card.dataset.availabilityLoading = '1';
 
             fetch(url + '?' + params.toString(), {
                 credentials: 'same-origin',
@@ -813,9 +883,12 @@
                             : 'No start times available. Try another date or stylist.';
                     }
 
+                    validateSession(card, card.dataset.sessionTouched === '1');
+                    card.dataset.availabilityLoading = '0';
                     recalcVisit();
                 })
                 .catch(function () {
+                    card.dataset.availabilityLoading = '0';
                     if (hint) {
                         hint.textContent = 'Could not load availability. Adjust the date or stylist and try again.';
                     }
@@ -828,7 +901,14 @@
             card.addEventListener('change', function (event) {
                 var target = event.target;
 
-                if (!target || !target.matches('[data-session-date], [data-session-stylist], input[name$="[addon_ids][]"]')) {
+                if (!target || !target.matches('[data-session-date], [data-session-stylist], [data-session-time], input[name$="[addon_ids][]"]')) {
+                    return;
+                }
+
+                card.dataset.sessionTouched = '1';
+                validateSession(card, true);
+
+                if (!target.matches('[data-session-date], [data-session-stylist], input[name$="[addon_ids][]"]')) {
                     return;
                 }
 
@@ -838,11 +918,46 @@
                 }, 250);
             });
 
+            card.addEventListener('input', function (event) {
+                var target = event.target;
+
+                if (!target || !target.matches('[data-session-date], [data-session-time]')) {
+                    return;
+                }
+
+                card.dataset.sessionTouched = '1';
+                validateSession(card, true);
+            });
+
             var dateInput = card.querySelector('[data-session-date]');
             if (dateInput && dateInput.value) {
+                card.dataset.sessionTouched = '1';
                 syncSessionAvailability(card);
             }
+
+            validateSession(card, false);
         });
+
+        var plannerForm = planner.closest('form');
+        if (plannerForm) {
+            plannerForm.noValidate = true;
+            plannerForm.addEventListener('submit', function (event) {
+                var firstInvalid = null;
+
+                Array.prototype.forEach.call(planner.querySelectorAll('[data-session-index]'), function (card) {
+                    if (validateSession(card, true) || firstInvalid) {
+                        return;
+                    }
+
+                    firstInvalid = card.querySelector('[aria-invalid="true"]');
+                });
+
+                if (firstInvalid) {
+                    event.preventDefault();
+                    firstInvalid.focus();
+                }
+            });
+        }
 
         recalcVisit();
     }

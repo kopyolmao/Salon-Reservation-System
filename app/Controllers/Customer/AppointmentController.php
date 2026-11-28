@@ -150,6 +150,13 @@ class AppointmentController extends BaseController
     public function calendar($appointmentId = null)
     {
         $appointment = $this->owned((int) $appointmentId);
+
+        if ($appointment['status'] !== 'confirmed') {
+            return redirect()
+                ->to('/appointments/' . $appointment['id'])
+                ->with('error', 'A calendar file is only available for confirmed appointments.');
+        }
+
         $timezone = new \DateTimeZone(config('App')->appTimezone);
         $start = new \DateTimeImmutable($appointment['appointment_date'] . ' ' . $appointment['start_time'], $timezone);
         $end = new \DateTimeImmutable($appointment['appointment_date'] . ' ' . $appointment['end_time'], $timezone);

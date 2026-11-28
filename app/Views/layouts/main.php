@@ -61,6 +61,18 @@ if ($loggedIn) {
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="<?= base_url('assets/css/app.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/app.css') ?>">
+    <?php if (! empty($bookingFlow)): ?>
+        <link rel="stylesheet" href="<?= base_url('assets/css/booking-flow.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/booking-flow.css') ?>">
+        <script>
+            window.__bookingViewTransition = false;
+            window.addEventListener('pagereveal', function (event) {
+                if (event.viewTransition && ('onpagereveal' in window)) {
+                    window.__bookingViewTransition = true;
+                    document.documentElement.classList.add('booking-vt');
+                }
+            });
+        </script>
+    <?php endif ?>
 </head>
 <body class="app-body">
 <div class="app <?= $loggedIn ? '' : 'guest' ?>">
@@ -69,6 +81,9 @@ if ($loggedIn) {
         <div class="sidebar-scrim" id="sidebarScrim"></div>
 
         <aside class="sidebar" id="sidebar">
+            <button class="sidebar-close" type="button" id="sidebarClose" aria-label="Close menu">
+                <span aria-hidden="true">×</span>
+            </button>
             <a class="brand" href="<?= site_url('dashboard') ?>" aria-label="LUMÉ dashboard">
                 <span class="brand-mark" aria-hidden="true">L</span>
                 <span class="brand-words">
@@ -165,6 +180,9 @@ if ($loggedIn) {
         <?= icon($flashType === 'error' ? 'alert' : 'check') ?>
         <span><?= esc($flash) ?></span>
     </div>
+<?php endif ?>
+<?php if (! empty($bookingFlow)): ?>
+    <script src="<?= base_url('assets/js/booking-flow.js') ?>?v=<?= filemtime(FCPATH . 'assets/js/booking-flow.js') ?>"></script>
 <?php endif ?>
 <script src="<?= base_url('assets/js/app.js') ?>?v=<?= filemtime(FCPATH . 'assets/js/app.js') ?>"></script>
 </body>

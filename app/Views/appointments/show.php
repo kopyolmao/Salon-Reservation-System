@@ -203,7 +203,7 @@ usort($events, static fn (array $a, array $b): int => strtotime($a['at']) <=> st
                         <h3>Payment attempts</h3>
                     </div>
                 </div>
-                <div class="table-wrapper">
+                <div class="table-wrapper table-compact">
                     <table>
                         <thead>
                             <tr>
@@ -254,9 +254,11 @@ usort($events, static fn (array $a, array $b): int => strtotime($a['at']) <=> st
                     </a>
                 <?php endif ?>
 
-                <a class="secondary-btn full-btn" href="<?= site_url('appointments/' . $appointment['id'] . '/calendar') ?>">
-                    <?= icon('calendar') ?> Add to calendar
-                </a>
+                <?php if ($status === 'confirmed'): ?>
+                    <a class="secondary-btn full-btn" href="<?= site_url('appointments/' . $appointment['id'] . '/calendar') ?>">
+                        <?= icon('calendar') ?> Add to calendar
+                    </a>
+                <?php endif ?>
 
                 <a class="secondary-btn full-btn" href="<?= site_url('appointments/' . $appointment['id'] . '/receipt') ?>">
                     <?= icon('receipt') ?> Receipt

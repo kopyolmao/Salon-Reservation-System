@@ -50,6 +50,7 @@ class BookingController extends BaseController
 
         return view('booking/index', [
             'title' => 'Book an appointment',
+            'bookingFlow' => true,
             'services' => $services,
             'addonsByService' => $addonsByService,
             'cartAddons' => $cartAddons,
@@ -249,6 +250,7 @@ class BookingController extends BaseController
 
         return view('booking/visit', [
             'title' => 'Plan your visit',
+            'bookingFlow' => true,
             'services' => $services,
             'addonsByService' => $addonsByService,
             'cartAddons' => $cartAddons,
@@ -402,6 +404,7 @@ class BookingController extends BaseController
 
         return view('booking/show', [
             'title' => 'Book ' . $service['name'],
+            'bookingFlow' => true,
             'service' => $service,
             'date' => $date,
             'time' => $time,
@@ -502,6 +505,7 @@ class BookingController extends BaseController
 
         return view('booking/confirmation', [
             'title' => 'Visit ' . ($appointment['visit_reference'] ?? $appointment['reference_number']),
+            'bookingFlow' => true,
             'appointment' => $appointment,
             'service' => (new ServiceModel())->find($appointment['service_id']),
             'stylist' => (new UserModel())->find($appointment['stylist_id']),

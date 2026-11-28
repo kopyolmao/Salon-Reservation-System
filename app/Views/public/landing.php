@@ -33,7 +33,7 @@ $durationLabel = static function (int $minutes): string {
                 <p class="lp-eyebrow">Hair · Skin · Nails · Cebu</p>
                 <h1>A little time,<br><em>entirely yours.</em></h1>
                 <p class="lp-lede">
-                    Thoughtful beauty sessions in a calm, appointment-only studio.
+                    Beauty sessions in an appointment-only Cebu studio.
                     Choose one service or shape a whole visit around you.
                 </p>
 
@@ -106,48 +106,63 @@ $durationLabel = static function (int $minutes): string {
             <p>Add one or more services, then create an account to choose a separate date and time for each. Your visit is held once the combined 20% deposit is verified.</p>
         </div>
 
-        <?php if ($services === []): ?>
-            <p class="lp-services-note">The service menu is being updated. Please check back shortly.</p>
-        <?php else: ?>
-            <div class="lp-services">
-                <?php foreach ($services as $service): ?>
-                    <?php $deposit = round((float) $service['price'] * 0.2); ?>
-                    <article class="lp-service">
-                        <div class="lp-service-top">
-                            <h3><?= esc($service['name']) ?></h3>
-                            <span class="lp-service-price">₱<?= esc(number_format((float) $service['price'], 0)) ?></span>
-                        </div>
+        <div class="lp-services-layout">
+            <div class="lp-services-main">
+                <?php if ($services === []): ?>
+                    <p class="lp-services-note">The service menu is being updated. Please check back shortly.</p>
+                <?php else: ?>
+                    <div class="lp-services">
+                        <?php foreach ($services as $service): ?>
+                            <?php
+                            $deposit = round((float) $service['price'] * 0.2);
+                            $inCart = in_array((int) $service['id'], $cartServiceIds, true);
+                            ?>
+                            <article class="lp-service">
+                                <div class="lp-service-top">
+                                    <h3><?= esc($service['name']) ?></h3>
+                                    <span class="lp-service-price">₱<?= esc(number_format((float) $service['price'], 0)) ?></span>
+                                </div>
 
-                        <?php if (! empty($service['description'])): ?>
-                            <p class="lp-service-description"><?= esc($service['description']) ?></p>
-                        <?php endif ?>
+                                <?php if (! empty($service['description'])): ?>
+                                    <p class="lp-service-description"><?= esc($service['description']) ?></p>
+                                <?php endif ?>
 
-                        <div class="lp-chips">
-                            <span class="lp-chip"><?= esc($durationLabel((int) $service['duration_minutes'])) ?></span>
-                        </div>
+                                <div class="lp-chips">
+                                    <span class="lp-chip"><?= esc($durationLabel((int) $service['duration_minutes'])) ?></span>
+                                </div>
 
-                        <p class="lp-service-foot">20% deposit · ₱<?= esc(number_format($deposit, 0)) ?> to reserve</p>
+                                <p class="lp-service-foot">20% deposit · ₱<?= esc(number_format($deposit, 0)) ?> to reserve</p>
 
-                        <form method="post" action="<?= site_url(in_array((int) $service['id'], $cartServiceIds, true) ? 'book/cart/remove' : 'book/cart/add') ?>"
-                            data-cart-form data-cart-context="landing"
-                            data-add-url="<?= site_url('book/cart/add') ?>"
-                            data-remove-url="<?= site_url('book/cart/remove') ?>">
-                            <?= csrf_field() ?>
-                            <input type="hidden" name="service_id" value="<?= esc($service['id']) ?>">
-                            <input type="hidden" name="cart_context" value="landing">
-                            <button class="lp-service-action" type="submit">
-                                <span data-cart-label><?= in_array((int) $service['id'], $cartServiceIds, true) ? 'Remove from visit' : 'Add to visit' ?></span>
-                                <span data-cart-indicator aria-hidden="true"><?= in_array((int) $service['id'], $cartServiceIds, true) ? '−' : '+' ?></span>
-                            </button>
-                        </form>
-                    </article>
-                <?php endforeach ?>
+                                <form method="post" action="<?= site_url('book/cart/add') ?>"
+                                    data-cart-form data-cart-context="landing" data-in-cart="<?= $inCart ? '1' : '0' ?>" <?= $inCart ? 'hidden' : '' ?>>
+                                    <?= csrf_field() ?>
+                                    <input type="hidden" name="service_id" value="<?= esc($service['id']) ?>">
+                                    <input type="hidden" name="cart_context" value="landing">
+                                    <button class="lp-service-action" type="submit">
+                                        <span data-cart-label>Add to visit</span>
+                                        <span aria-hidden="true">+</span>
+                                    </button>
+                                </form>
+                                <span class="lp-service-in-cart" data-cart-in-cart <?= $inCart ? '' : 'hidden' ?>>In your visit</span>
+                                <form method="post" action="<?= site_url('book/cart/remove') ?>"
+                                    data-cart-form data-cart-context="landing" data-cart-action="remove" <?= $inCart ? '' : 'hidden' ?>>
+                                    <?= csrf_field() ?>
+                                    <input type="hidden" name="service_id" value="<?= esc($service['id']) ?>">
+                                    <input type="hidden" name="cart_context" value="landing">
+                                    <button class="lp-service-remove" type="submit"><span aria-hidden="true">×</span> Remove from visit</button>
+                                </form>
+                            </article>
+                        <?php endforeach ?>
+                    </div>
+                <?php endif ?>
             </div>
-        <?php endif ?>
 
-        <p data-cart-status hidden role="status" aria-live="polite"></p>
-        <div class="lp-services-cta" data-cart-summary="landing">
-            <?= $this->include('public/_cart_summary') ?>
+            <aside class="lp-order-aside">
+                <p class="lp-cart-status" data-cart-status hidden role="status" aria-live="polite"></p>
+                <div data-cart-summary="landing">
+                    <?= $this->include('public/_cart_summary') ?>
+                </div>
+            </aside>
         </div>
     </div>
 </section>
@@ -239,7 +254,6 @@ $durationLabel = static function (int $minutes): string {
                     <a class="lp-btn lp-btn-primary" href="<?= site_url('book') ?>">Build your visit</a>
                 <?php else: ?>
                     <a class="lp-btn lp-btn-primary" href="<?= site_url('login#service-menu') ?>">Choose your services</a>
-                    <a class="lp-btn lp-btn-ghost" href="<?= site_url('login') ?>">Sign in</a>
                 <?php endif ?>
             </div>
         </div>

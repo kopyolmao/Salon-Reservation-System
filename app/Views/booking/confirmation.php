@@ -34,7 +34,13 @@ $statusClass = [
     <a class="secondary-btn" href="<?= site_url('appointments') ?>"><?= icon('calendar') ?> My bookings</a>
 </div>
 
-<div class="confirm-layout">
+<ol class="flow-steps" aria-label="Booking progress">
+    <li class="flow-step is-complete"><span><?= icon('check') ?></span> Services</li>
+    <li class="flow-step is-complete"><span><?= icon('check') ?></span> Date &amp; time</li>
+    <li class="flow-step is-active" aria-current="step"><span>3</span> Confirm</li>
+</ol>
+
+<div class="confirm-layout booking-step-content">
     <article class="ticket-card">
         <header class="ticket-card-head">
             <span class="brand-mark small" aria-hidden="true">L</span>

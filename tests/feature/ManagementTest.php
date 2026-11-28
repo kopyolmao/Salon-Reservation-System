@@ -346,6 +346,36 @@ final class ManagementTest extends CIUnitTestCase
         return (int) $this->db->insertID();
     }
 
+    public function testManagerCanOpenReassignPage(): void
+    {
+        $manager = $this->insertUser('manager', 'Reassign Manager');
+        $customer = $this->insertUser('customer', 'Reassign Client');
+        $stylist = $this->insertUser('stylist', 'Reassign Stylist');
+        $serviceId = $this->insertService();
+        $now = date('Y-m-d H:i:s');
+
+        $this->db->table('appointments')->insert([
+            'reference_number' => 'BKTEST' . strtoupper(bin2hex(random_bytes(3))),
+            'customer_id' => $customer,
+            'stylist_id' => $stylist,
+            'service_id' => $serviceId,
+            'appointment_date' => date('Y-m-d', strtotime('+7 days')),
+            'start_time' => '10:00:00',
+            'end_time' => '10:30:00',
+            'status' => 'confirmed',
+            'is_overtime' => 0,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        $appointmentId = (int) $this->db->insertID();
+
+        $result = $this->withSession($this->sessionFor($manager, 'manager'))
+            ->get('appointments/' . $appointmentId . '/reassign');
+
+        $result->assertStatus(200);
+        $result->assertSee('Change stylist');
+    }
+
     private function insertService(): int
     {
         $now = date('Y-m-d H:i:s');

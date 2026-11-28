@@ -114,6 +114,7 @@ class VerificationController extends BaseController
     {
         if ((array) session('booking_cart_service_ids') !== []) {
             session()->remove('pending_booking_service_id');
+            $successMessage = $successMessage ?? 'Your selections are saved. Choose a date and time for each service to continue.';
             $redirect = redirect()->to('/book/visit');
 
             return $successMessage ? $redirect->with('success', $successMessage) : $redirect;

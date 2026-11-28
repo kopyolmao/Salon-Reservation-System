@@ -10,10 +10,12 @@
 </div>
 
 <ol class="flow-steps" aria-label="Booking progress">
-    <li class="flow-step is-active"><span>1</span> Services</li>
+    <li class="flow-step is-active" aria-current="step"><span>1</span> Services</li>
     <li class="flow-step"><span>2</span> Date &amp; time</li>
     <li class="flow-step"><span>3</span> Confirm</li>
 </ol>
+
+<div class="booking-step-content">
 
 <?php if ($services === []): ?>
     <div class="panel">
@@ -119,4 +121,5 @@
     </div>
     <a class="text-btn" href="<?= site_url('appointments') ?>">My bookings <?= icon('arrow-right') ?></a>
 </section>
+</div>
 <?= $this->endSection() ?>

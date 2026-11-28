@@ -18,10 +18,11 @@ $balance = round((float) $total - $deposit, 2);
 
 <ol class="flow-steps" aria-label="Booking progress">
     <li class="flow-step is-complete"><span><?= icon('check') ?></span> Services</li>
-    <li class="flow-step is-active"><span>2</span> Date &amp; time</li>
+    <li class="flow-step is-active" aria-current="step"><span>2</span> Date &amp; time</li>
     <li class="flow-step"><span>3</span> Confirm</li>
 </ol>
 
+<div class="booking-step-content">
 <form method="post" action="<?= site_url('book/visit') ?>">
     <?= csrf_field() ?>
 
@@ -106,8 +107,10 @@ $balance = round((float) $total - $deposit, 2);
                                 max="<?= esc($lastDate) ?>"
                                 value="<?= esc($date) ?>"
                                 data-session-date
+                                aria-describedby="session-date-error-<?= $index ?>"
                                 required
                             >
+                            <p class="form-error session-error" id="session-date-error-<?= $index ?>" data-session-error="date" hidden></p>
                         </div>
                         <div class="auth-field">
                             <label for="session-stylist-<?= $index ?>">Stylist</label>
@@ -132,10 +135,12 @@ $balance = round((float) $total - $deposit, 2);
                                 value="<?= esc($time) ?>"
                                 list="session-times-<?= $index ?>"
                                 data-session-time
+                                aria-describedby="session-time-error-<?= $index ?> session-time-hint-<?= $index ?>"
                                 required
                             >
                             <datalist id="session-times-<?= $index ?>" data-session-times></datalist>
-                            <p class="auth-hint" data-session-hint>Choose a date to see available start times.</p>
+                            <p class="form-error session-error" id="session-time-error-<?= $index ?>" data-session-error="time" hidden></p>
+                            <p class="auth-hint" id="session-time-hint-<?= $index ?>" data-session-hint>Choose a date to see available start times.</p>
                         </div>
                     </div>
                 </article>
@@ -172,4 +177,5 @@ $balance = round((float) $total - $deposit, 2);
         </aside>
     </div>
 </form>
+</div>
 <?= $this->endSection() ?>

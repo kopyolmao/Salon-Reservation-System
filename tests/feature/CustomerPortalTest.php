@@ -130,6 +130,25 @@ final class CustomerPortalTest extends CIUnitTestCase
         $this->assertStringContainsString('SUMMARY:', $result->getBody());
     }
 
+    public function testNoShowAppointmentHasNoCalendarAction(): void
+    {
+        [$customer, $stylist, $serviceId] = $this->bookingParties();
+        $appointmentId = $this->insertAppointment($customer, $stylist, $serviceId);
+
+        $this->db->table('appointments')->where('id', $appointmentId)->update(['status' => 'no_show']);
+
+        $show = $this->withSession($this->sessionFor($customer))
+            ->get('appointments/' . $appointmentId);
+
+        $show->assertOK();
+        $show->assertDontSee('Add to calendar');
+
+        $calendar = $this->withSession($this->sessionFor($customer))
+            ->get('appointments/' . $appointmentId . '/calendar');
+
+        $calendar->assertRedirectTo('/appointments/' . $appointmentId);
+    }
+
     public function testCustomerCanUpdateContactDetails(): void
     {
         $customer = $this->insertUser('customer', 'Profile Client');
