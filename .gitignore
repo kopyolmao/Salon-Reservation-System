@@ -22,7 +22,8 @@
 #-------------------------
 # Environment
 #-------------------------
-# .env is committed intentionally for this school project.
+# Real secrets live only in .env and are never committed.
+.env
 !.env.example
 
 #-------------------------
