@@ -5,7 +5,7 @@ PORT="${PORT:-10000}"
 BASE_URL="${APP_URL:-https://localhost}"
 
 cat > /var/www/html/.env <<EOF
-CI_ENVIRONMENT = production
+CI_ENVIRONMENT = ${CI_ENV:-production}
 
 app.baseURL = ${BASE_URL%/}/
 app.indexPage =
