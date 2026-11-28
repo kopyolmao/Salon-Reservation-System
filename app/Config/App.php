@@ -27,7 +27,7 @@ class App extends BaseConfig
     {
         parent::__construct();
 
-        if (! empty($_SERVER['HTTP_HOST'])) {
+        if (empty(env('app.baseURL')) && ! empty($_SERVER['HTTP_HOST'])) {
             $scheme = (! empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
             $dir    = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/');
 
