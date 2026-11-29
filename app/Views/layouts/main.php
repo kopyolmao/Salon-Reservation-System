@@ -19,6 +19,7 @@ foreach (preg_split('/\s+/', trim($name)) as $part) {
     }
 }
 $initials = substr($initials, 0, 2) ?: '?';
+$cartCount = count(array_filter((array) session('booking_cart_service_ids'), static fn ($id): bool => (int) $id > 0));
 $flash = session('error') ?: session('success');
 $flashType = session('error') ? 'error' : 'success';
 if (session('errors')) {
@@ -74,7 +75,7 @@ if ($loggedIn) {
         </script>
     <?php endif ?>
 </head>
-<body class="app-body">
+<body class="app-body<?= $loggedIn && $role === 'customer' ? ' has-mobile-tabs' : '' ?>">
 <div class="app <?= $loggedIn ? '' : 'guest' ?>">
 
     <?php if ($loggedIn): ?>
@@ -131,6 +132,10 @@ if ($loggedIn) {
                     </button>
                 <?php endif ?>
 
+                <?php if ($loggedIn && $role === 'customer'): ?>
+                    <a class="topbar-brand" href="<?= site_url('dashboard') ?>">LUMÉ</a>
+                <?php endif ?>
+
                 <?php if ($loggedIn && $isWorker): ?>
                     <form class="top-search" method="get" action="<?= site_url('appointments') ?>" role="search">
                         <?= icon('search') ?>
@@ -174,6 +179,38 @@ if ($loggedIn) {
         </main>
     </div>
 </div>
+
+<?php if ($loggedIn && $role === 'customer'): ?>
+    <?php
+    $servicesActive = str_starts_with($path, 'book') && ! str_starts_with($path, 'book/visit');
+    $bagActive = str_starts_with($path, 'book/visit');
+    ?>
+    <nav class="mobile-tabbar" aria-label="Customer navigation">
+        <a class="mtab <?= $path === 'dashboard' ? 'is-active' : '' ?>" href="<?= site_url('dashboard') ?>" <?= $path === 'dashboard' ? 'aria-current="page"' : '' ?>>
+            <span class="mtab-icon"><?= icon('home') ?></span>
+            <span>Home</span>
+        </a>
+        <a class="mtab <?= $servicesActive ? 'is-active' : '' ?>" href="<?= site_url('book') ?>" <?= $servicesActive ? 'aria-current="page"' : '' ?>>
+            <span class="mtab-icon"><?= icon('scissors') ?></span>
+            <span>Services</span>
+        </a>
+        <a class="mtab <?= str_starts_with($path, 'appointments') ? 'is-active' : '' ?>" href="<?= site_url('appointments') ?>" <?= str_starts_with($path, 'appointments') ? 'aria-current="page"' : '' ?>>
+            <span class="mtab-icon"><?= icon('calendar') ?></span>
+            <span>Bookings</span>
+        </a>
+        <a class="mtab <?= $bagActive ? 'is-active' : '' ?>" href="<?= site_url('book/visit') ?>" <?= $bagActive ? 'aria-current="page"' : '' ?>>
+            <span class="mtab-icon">
+                <?= icon('bag') ?>
+                <span class="mtab-badge" data-tab-cart-count <?= $cartCount > 0 ? '' : 'hidden' ?>><?= $cartCount ?></span>
+            </span>
+            <span>Bag</span>
+        </a>
+        <a class="mtab <?= str_starts_with($path, 'profile') ? 'is-active' : '' ?>" href="<?= site_url('profile') ?>" <?= str_starts_with($path, 'profile') ? 'aria-current="page"' : '' ?>>
+            <span class="mtab-icon"><?= icon('users') ?></span>
+            <span>Account</span>
+        </a>
+    </nav>
+<?php endif ?>
 
 <?php if ($flash): ?>
     <div id="toast" class="toast show <?= $flashType === 'error' ? 'is-error' : '' ?>" role="status">

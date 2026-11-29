@@ -92,7 +92,7 @@ $paymentLabel = [
     </div>
 
     <div class="table-wrapper">
-        <table>
+        <table class="appointments-table">
             <thead>
                 <tr>
                     <?php if (! $isCustomer): ?><th scope="col">Client</th><?php endif ?>

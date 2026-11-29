@@ -501,6 +501,12 @@
             summary.innerHTML = payload.summaryHtml;
         }
 
+        var tabBadge = document.querySelector('[data-tab-cart-count]');
+        if (tabBadge && Array.isArray(payload.cartIds)) {
+            tabBadge.textContent = payload.cartIds.length;
+            tabBadge.hidden = payload.cartIds.length === 0;
+        }
+
         setCartStatus(payload.message, 'success');
 
         if (form.dataset.cartAction !== 'remove' && form.dataset.addonsWasOpen) {
@@ -1081,6 +1087,48 @@
         }
 
         recalcVisit();
+    }
+
+    var catalog = document.querySelector('[data-catalog]');
+    if (catalog) {
+        var catalogSearch = catalog.querySelector('[data-catalog-search]');
+        var catalogCards = Array.prototype.slice.call(document.querySelectorAll('[data-service-name]'));
+        var catalogEmpty = document.querySelector('[data-catalog-empty]');
+        var activeCategory = 'all';
+
+        var applyCatalog = function () {
+            var query = (catalogSearch ? catalogSearch.value : '').trim().toLowerCase();
+            var shown = 0;
+
+            catalogCards.forEach(function (card) {
+                var matchesCategory = activeCategory === 'all' || card.dataset.serviceCategory === activeCategory;
+                var matchesQuery = query === '' || (card.dataset.serviceText || '').indexOf(query) !== -1;
+                var visible = matchesCategory && matchesQuery;
+                card.hidden = !visible;
+                if (visible) {
+                    shown += 1;
+                }
+            });
+
+            if (catalogEmpty) {
+                catalogEmpty.hidden = shown !== 0;
+            }
+        };
+
+        Array.prototype.forEach.call(catalog.querySelectorAll('[data-catalog-filter]'), function (chip) {
+            chip.addEventListener('click', function () {
+                activeCategory = chip.dataset.catalogFilter || 'all';
+                Array.prototype.forEach.call(catalog.querySelectorAll('[data-catalog-filter]'), function (other) {
+                    other.classList.toggle('is-active', other === chip);
+                    other.setAttribute('aria-pressed', other === chip ? 'true' : 'false');
+                });
+                applyCatalog();
+            });
+        });
+
+        if (catalogSearch) {
+            catalogSearch.addEventListener('input', applyCatalog);
+        }
     }
 
     var clock = document.getElementById('topbarClock');

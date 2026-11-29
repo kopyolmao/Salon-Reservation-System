@@ -30,3 +30,12 @@ $cartTotal = array_sum(array_map(static fn (array $service): float => (float) $s
         <p class="booking-summary-empty">Choose a service to start your visit.</p>
     <?php endif ?>
 </section>
+<?php if ($cartServices !== []): ?>
+    <div class="mobile-bag-bar">
+        <div class="mobile-bag-meta">
+            <span><?= count($cartServices) ?> <?= count($cartServices) === 1 ? 'service' : 'services' ?></span>
+            <strong>₱<?= esc(number_format($cartTotal, 2)) ?></strong>
+        </div>
+        <a class="primary-btn" href="<?= site_url('book/visit') ?>">View bag <?= icon('arrow-right') ?></a>
+    </div>
+<?php endif ?>

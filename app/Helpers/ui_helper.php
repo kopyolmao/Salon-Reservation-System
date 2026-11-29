@@ -4,11 +4,12 @@
  * Inline SVG icons. One family, one stroke weight, currentColor so the icon
  * inherits the surrounding text colour.
  */
-if (! function_exists('icon')) {
-    function icon(string $name, string $class = ''): string
+if (! function_exists('icon')) {    function icon(string $name, string $class = ''): string
     {
         $paths = [
             'dashboard' => '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
+            'home' => '<path d="M4 11 12 4l8 7"/><path d="M6 10v9a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-9"/>',
+            'bag' => '<path d="M6 8h12l1 12H5L6 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>',
             'calendar' => '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/>',
             'book' => '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v18H6.5A2.5 2.5 0 0 1 4 18.5Z"/><path d="M4 17.5A2.5 2.5 0 0 1 6.5 15H20"/>',
             'scissors' => '<circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="M8.1 8.1 20 20M20 4 8.1 15.9"/>',
@@ -38,5 +39,29 @@ if (! function_exists('icon')) {
         $path = $paths[$name] ?? $paths['info'];
 
         return '<svg class="icon ' . esc($class, 'attr') . '" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' . $path . '</svg>';
+    }
+}
+
+if (! function_exists('service_category')) {
+    /**
+     * Group a service into a storefront chip filter from its name.
+     */
+    function service_category(string $name): string
+    {
+        $name = strtolower($name);
+
+        if (preg_match('/manicure|pedicure|nail|foot spa/', $name)) {
+            return 'nails';
+        }
+
+        if (preg_match('/facial|skin|scalp/', $name)) {
+            return 'skin';
+        }
+
+        if (preg_match('/spa|massage/', $name)) {
+            return 'spa';
+        }
+
+        return 'hair';
     }
 }

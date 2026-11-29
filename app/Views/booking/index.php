@@ -26,6 +26,20 @@
         </div>
     </div>
 <?php else: ?>
+    <div class="catalog-tools" data-catalog>
+        <label class="catalog-search">
+            <?= icon('search') ?>
+            <input type="search" placeholder="Search services" aria-label="Search services" data-catalog-search>
+        </label>
+        <div class="catalog-chips" role="group" aria-label="Filter services">
+            <button type="button" class="chip is-active" data-catalog-filter="all" aria-pressed="true">All</button>
+            <button type="button" class="chip" data-catalog-filter="hair" aria-pressed="false">Hair</button>
+            <button type="button" class="chip" data-catalog-filter="nails" aria-pressed="false">Nails</button>
+            <button type="button" class="chip" data-catalog-filter="skin" aria-pressed="false">Skin</button>
+            <button type="button" class="chip" data-catalog-filter="spa" aria-pressed="false">Spa</button>
+        </div>
+    </div>
+
     <div class="booking-cart-layout">
         <div class="services-grid">
             <?php foreach ($services as $service): ?>
@@ -34,8 +48,9 @@
                 $inCart = in_array($serviceId, array_map('intval', array_column($cartServices, 'id')), true);
                 $addons = $addonsByService[$serviceId] ?? [];
                 $selectedAddons = array_map('intval', (array) ($cartAddons[$serviceId] ?? []));
+                $category = service_category($service['name']);
                 ?>
-                <article class="service-card service-card-select">
+                <article class="service-card service-card-select" data-service-name="<?= esc(strtolower($service['name']), 'attr') ?>" data-service-category="<?= esc($category, 'attr') ?>" data-service-text="<?= esc(strtolower($service['name'] . ' ' . ($service['description'] ?? '')), 'attr') ?>">
                     <div class="service-card-image">
                         <span class="service-monogram" aria-hidden="true"><?= esc(strtoupper(substr($service['name'], 0, 1))) ?></span>
                         <span class="service-duration"><?= icon('clock') ?> <?= esc($service['duration_minutes']) ?> min</span>
@@ -102,6 +117,7 @@
                     </form>
                 </article>
             <?php endforeach ?>
+            <p class="catalog-empty" data-catalog-empty hidden>No services match that search.</p>
         </div>
 
         <aside class="booking-cart-aside">

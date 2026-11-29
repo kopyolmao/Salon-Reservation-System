@@ -25,6 +25,16 @@
     if (heading) {
       heading.classList.add('booking-enter');
     }
+
+    // The enter animation leaves an identity transform behind; clear it so
+    // position: fixed children stay anchored to the viewport.
+    window.setTimeout(function () {
+      content.classList.remove('booking-enter');
+      steps.classList.remove('booking-enter');
+      if (heading) {
+        heading.classList.remove('booking-enter');
+      }
+    }, 450);
   };
 
   if (!supportsViewTransition) {
