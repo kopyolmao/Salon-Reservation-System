@@ -35,7 +35,7 @@ The purpose of the system is to let customers reserve one or more salon services
 - **Staff operations** — dashboard, appointment search and status filters, check-in and completion, cancellation, deposit refunds through PayMongo, balance collection, stylist reassignment, client list with expandable contact and booking history, staff management with weekly shifts and service skills, service management, time-specific unavailability blocks, and a staff availability calendar.
 - **Notifications** — verification codes, password reset links, and appointment reminders at 24 hours, 1 hour, and the scheduled start.
 - **Audit trail** — consequential actions recorded with actor, action, entity, metadata, IP address, and timestamp; audit failure never rolls back the action.
-- **Responsive UI** — desktop, tablet, and phone layouts with a collapsible navigation drawer.
+- **Responsive UI** — desktop, tablet, and phone layouts with a collapsible navigation drawer. On phones the customer catalog follows a shopping-app pattern: sticky search, category chips, a two-column service grid, a sticky bag bar with running total, a five-tab bottom bar (Home, Services, Bookings, Bag, Account), order-card booking history, and a compact floating checkout bar on the visit planner. These mobile controls are hidden above 640px.
 - **Single-salon operation** — one location, `Asia/Manila` time, PHP currency.
 
 ### Delimitation (not in this release)

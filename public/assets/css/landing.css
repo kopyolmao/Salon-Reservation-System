@@ -1355,3 +1355,24 @@ h3 {
     animation-duration: 0.01ms !important;
   }
 }
+@media (max-width: 480px) {
+  .lp-announcement .lp-container {
+    gap: 8px;
+    min-height: 38px;
+    overflow: hidden;
+  }
+
+  .lp-announcement p {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .lp-announcement a {
+    display: none;
+  }
+}

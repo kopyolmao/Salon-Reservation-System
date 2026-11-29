@@ -287,6 +287,7 @@ Customers can only reach their own appointments and payments. Every ownership ch
 | NFR-U2 | Status shall never be conveyed by color alone; each pill carries a text label. |
 | NFR-U3 | Times shall be labeled as studio time where confusion is possible. |
 | NFR-U4 | Destructive actions (cancel) shall state their consequence before submission. |
+| NFR-U5 | On phones (640px and below), the customer storefront shall use shopping-app patterns: sticky service search, category chips, a two-column service grid, a sticky bag bar with running total, a five-tab bottom bar (Home, Services, Bookings, Bag, Account), and a compact floating checkout bar on the visit planner. These controls shall be hidden above 640px so desktop and tablet layouts stay unchanged. |
 
 ### 5.4 Performance (targets, not measured)
 

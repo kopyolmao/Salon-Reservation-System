@@ -20,7 +20,7 @@ $bookUrl = $signedIn ? site_url('book') : site_url('login#service-menu');
 <div class="lp-announcement">
     <div class="lp-container">
         <span class="lp-announcement-dot" aria-hidden="true"></span>
-        <p>Now booking in Cebu <span aria-hidden="true">·</span> Build a visit with one or more services</p>
+        <p>Now booking in Cebu <span aria-hidden="true">·</span> <span class="lp-announce-detail">Build a visit with one or more services</span></p>
         <a href="#services">Explore the menu <span aria-hidden="true">→</span></a>
     </div>
 </div>
